@@ -1,0 +1,430 @@
+{
+ "source": "Project Gutenberg (public domain in the US), headers and licence footers stripped",
+ "books": 60,
+ "max_chars_per_book": 120000,
+ "corpus_bytes": 7374062,
+ "corpus_md5": "48ecad8c9be37ae47a4e4fc51ea867d5",
+ "items": [
+  {
+   "gutenberg_id": 1342,
+   "title": "Pride and Prejudice",
+   "author": "Jane Austen",
+   "chars": 120000,
+   "md5": "9952f7f610c6d3fa9d988876e007d687"
+  },
+  {
+   "gutenberg_id": 84,
+   "title": "Frankenstein; or, The modern Prometheus",
+   "author": "Mary Wollstonecraft Shelley",
+   "chars": 120000,
+   "md5": "b2961ef36c32788af4d31c56448a8854"
+  },
+  {
+   "gutenberg_id": 11,
+   "title": "Alice's Adventures in Wonderland",
+   "author": "Lewis Carroll",
+   "chars": 120000,
+   "md5": "f83bcd4309504e8788d8b2393df5a631"
+  },
+  {
+   "gutenberg_id": 1661,
+   "title": "The Adventures of Sherlock Holmes",
+   "author": "Arthur Conan Doyle",
+   "chars": 120000,
+   "md5": "39cf4dd308ee62cd008c3cddceb42c62"
+  },
+  {
+   "gutenberg_id": 2701,
+   "title": "Moby Dick; Or, The Whale",
+   "author": "Herman Melville",
+   "chars": 120000,
+   "md5": "24df298428677988b20691e481701981"
+  },
+  {
+   "gutenberg_id": 98,
+   "title": "A Tale of Two Cities",
+   "author": "Charles Dickens",
+   "chars": 120000,
+   "md5": "d1332831f6e8efc9f880e8b5d240be7d"
+  },
+  {
+   "gutenberg_id": 174,
+   "title": "The Picture of Dorian Gray",
+   "author": "Oscar Wilde",
+   "chars": 120000,
+   "md5": "00035d9cd0ae8679ed36c326c0209d7c"
+  },
+  {
+   "gutenberg_id": 345,
+   "title": "Dracula",
+   "author": "Bram Stoker",
+   "chars": 120000,
+   "md5": "884b2f20db57e59e2341f3953b2ffbb9"
+  },
+  {
+   "gutenberg_id": 76,
+   "title": "Adventures of Huckleberry Finn",
+   "author": "Mark Twain",
+   "chars": 120000,
+   "md5": "6a42e8954eb63afbc37bb419ae4eb8d0"
+  },
+  {
+   "gutenberg_id": 74,
+   "title": "The Adventures of Tom Sawyer, Complete",
+   "author": "Mark Twain",
+   "chars": 120000,
+   "md5": "f1f2d5bde2f39abe3c357b8e7c686bfe"
+  },
+  {
+   "gutenberg_id": 1260,
+   "title": "Jane Eyre: An Autobiography",
+   "author": "Charlotte Brontë",
+   "chars": 120000,
+   "md5": "5c9c7f6ba71af6329950e6bdcb75cab6"
+  },
+  {
+   "gutenberg_id": 768,
+   "title": "Wuthering Heights",
+   "author": "Emily Brontë",
+   "chars": 120000,
+   "md5": "7724cae93509ec22c0fc2ca960bee2ff"
+  },
+  {
+   "gutenberg_id": 1400,
+   "title": "Great Expectations",
+   "author": "Charles Dickens",
+   "chars": 120000,
+   "md5": "29fbc97f63a8ab03a29a67d9fc136611"
+  },
+  {
+   "gutenberg_id": 46,
+   "title": "A Christmas Carol in Prose; Being a Ghost Story of Christmas",
+   "author": "Charles Dickens",
+   "chars": 120000,
+   "md5": "431dedb579024db008dc29df3bb7a032"
+  },
+  {
+   "gutenberg_id": 120,
+   "title": "Treasure Island",
+   "author": "Robert Louis Stevenson",
+   "chars": 120000,
+   "md5": "adcc431840a22e745d515e9b38651910"
+  },
+  {
+   "gutenberg_id": 43,
+   "title": "The strange case of Dr. Jekyll and Mr. Hyde",
+   "author": "Robert Louis Stevenson",
+   "chars": 120000,
+   "md5": "6efc64660ebaa994eb4288d8fb16032c"
+  },
+  {
+   "gutenberg_id": 35,
+   "title": "The Time Machine",
+   "author": "H. G. Wells",
+   "chars": 120000,
+   "md5": "473a083e96e718a1c583895d399506a3"
+  },
+  {
+   "gutenberg_id": 36,
+   "title": "The war of the worlds",
+   "author": "H. G. Wells",
+   "chars": 120000,
+   "md5": "14fdb447d2fd1b043299970c87d9c52d"
+  },
+  {
+   "gutenberg_id": 5200,
+   "title": "Metamorphosis",
+   "author": "Franz Kafka",
+   "chars": 118415,
+   "md5": "41b98562e58821d01e03c0480add1209"
+  },
+  {
+   "gutenberg_id": 2600,
+   "title": "War and Peace",
+   "author": "graf Leo Tolstoy",
+   "chars": 120000,
+   "md5": "671fbe182a8c5ec4dc3b7b5b9d43b346"
+  },
+  {
+   "gutenberg_id": 1184,
+   "title": "The Count of Monte Cristo",
+   "author": "Alexandre Dumas",
+   "chars": 120000,
+   "md5": "aa020ba390a27d68af3b8cdc4cc887a9"
+  },
+  {
+   "gutenberg_id": 158,
+   "title": "Emma",
+   "author": "Jane Austen",
+   "chars": 120000,
+   "md5": "796230516599ccb593b68a7d740b68d6"
+  },
+  {
+   "gutenberg_id": 161,
+   "title": "Sense and Sensibility",
+   "author": "Jane Austen",
+   "chars": 120000,
+   "md5": "9c97dc520712c4c6e534e880f159ccac"
+  },
+  {
+   "gutenberg_id": 105,
+   "title": "Persuasion",
+   "author": "Jane Austen",
+   "chars": 120000,
+   "md5": "efd75629d2cce4228774bb2bafe4cc5a"
+  },
+  {
+   "gutenberg_id": 121,
+   "title": "Northanger Abbey",
+   "author": "Jane Austen",
+   "chars": 120000,
+   "md5": "065f97f96a1e1d78726d2809d4cdab7d"
+  },
+  {
+   "gutenberg_id": 141,
+   "title": "Mansfield Park",
+   "author": "Jane Austen",
+   "chars": 120000,
+   "md5": "8330d7c16e6692871de69471f42f8f05"
+  },
+  {
+   "gutenberg_id": 219,
+   "title": "Heart of Darkness",
+   "author": "Joseph Conrad",
+   "chars": 120000,
+   "md5": "f13aedc705de082db407f3ac17cb8386"
+  },
+  {
+   "gutenberg_id": 244,
+   "title": "A Study in Scarlet",
+   "author": "Arthur Conan Doyle",
+   "chars": 120000,
+   "md5": "b826bb8492434189a11e7aa809d11d75"
+  },
+  {
+   "gutenberg_id": 2852,
+   "title": "The Hound of the Baskervilles",
+   "author": "Arthur Conan Doyle",
+   "chars": 120000,
+   "md5": "5168ce0f4d6e35c45fb2ed43b296ad90"
+  },
+  {
+   "gutenberg_id": 1952,
+   "title": "The Yellow Wallpaper",
+   "author": "Charlotte Perkins Gilman",
+   "chars": 31497,
+   "md5": "e983a2b1b5a42217265975eceed31e6f"
+  },
+  {
+   "gutenberg_id": 160,
+   "title": "The Awakening, and Selected Short Stories",
+   "author": "Kate Chopin",
+   "chars": 120000,
+   "md5": "8c4f6b7878e983c5a360adb960f655f5"
+  },
+  {
+   "gutenberg_id": 514,
+   "title": "Little Women",
+   "author": "Louisa May Alcott",
+   "chars": 120000,
+   "md5": "6ff4d1403c4254085abbdaa0477a7645"
+  },
+  {
+   "gutenberg_id": 16,
+   "title": "Peter Pan",
+   "author": "J. M. Barrie",
+   "chars": 120000,
+   "md5": "fb9e86d1e5893b2d4c8fcfded55ba4da"
+  },
+  {
+   "gutenberg_id": 55,
+   "title": "The Wonderful Wizard of Oz",
+   "author": "L. Frank Baum",
+   "chars": 120000,
+   "md5": "ec8b52dbfb5219de076914344c7221fb"
+  },
+  {
+   "gutenberg_id": 1232,
+   "title": "The Prince",
+   "author": "Niccolò Machiavelli",
+   "chars": 120000,
+   "md5": "3142192c330fe303936ce97aa74a54ff"
+  },
+  {
+   "gutenberg_id": 829,
+   "title": "Gulliver's Travels into Several Remote Nations of the World",
+   "author": "Jonathan Swift",
+   "chars": 120000,
+   "md5": "83766a87b40bf7d9f66ade2f94356110"
+  },
+  {
+   "gutenberg_id": 996,
+   "title": "Don Quixote",
+   "author": "Miguel de Cervantes Saavedra",
+   "chars": 120000,
+   "md5": "ad9ccb5cfe03097d435c7b6fbeca5acc"
+  },
+  {
+   "gutenberg_id": 1497,
+   "title": "The Republic",
+   "author": "Plato",
+   "chars": 120000,
+   "md5": "00a32e1fd0fb3ad4234f1c6c46948a71"
+  },
+  {
+   "gutenberg_id": 2591,
+   "title": "Grimms' Fairy Tales",
+   "author": "Jacob Grimm",
+   "chars": 120000,
+   "md5": "6befb76b5116fd7092aa7f6bbd018549"
+  },
+  {
+   "gutenberg_id": 1727,
+   "title": "The Odyssey",
+   "author": "Homer",
+   "chars": 120000,
+   "md5": "045bde694cfc0e73e5e9de2a172abac9"
+  },
+  {
+   "gutenberg_id": 6130,
+   "title": "The Iliad",
+   "author": "Homer",
+   "chars": 120000,
+   "md5": "2aa61c30279ab4bb6766181c9d2b583a"
+  },
+  {
+   "gutenberg_id": 2554,
+   "title": "Crime and Punishment",
+   "author": "Fyodor Dostoyevsky",
+   "chars": 120000,
+   "md5": "2bdbdf82c5535bd3be6af94c654dc78e"
+  },
+  {
+   "gutenberg_id": 28054,
+   "title": "The Brothers Karamazov",
+   "author": "Fyodor Dostoyevsky",
+   "chars": 120000,
+   "md5": "f23dc52684abd3803ff8003cbd11262d"
+  },
+  {
+   "gutenberg_id": 1399,
+   "title": "Anna Karenina",
+   "author": "graf Leo Tolstoy",
+   "chars": 120000,
+   "md5": "b145631bf5b184b70cf6f775193eef13"
+  },
+  {
+   "gutenberg_id": 135,
+   "title": "Les Misérables",
+   "author": "Victor Hugo",
+   "chars": 120000,
+   "md5": "5e2c40d44816a7f3e7a0f2c331e8b169"
+  },
+  {
+   "gutenberg_id": 1257,
+   "title": "The three musketeers",
+   "author": "Alexandre Dumas",
+   "chars": 120000,
+   "md5": "670fc385a208139f571f3b3c8b1b48d6"
+  },
+  {
+   "gutenberg_id": 25344,
+   "title": "The Scarlet Letter",
+   "author": "Nathaniel Hawthorne",
+   "chars": 120000,
+   "md5": "bee02ad427e2149bbeff7e1511e36abf"
+  },
+  {
+   "gutenberg_id": 215,
+   "title": "The call of the wild",
+   "author": "Jack London",
+   "chars": 120000,
+   "md5": "996b2de07d5842ca201a286534f18853"
+  },
+  {
+   "gutenberg_id": 910,
+   "title": "White Fang",
+   "author": "Jack London",
+   "chars": 120000,
+   "md5": "d22a4eec15571bcf9ccb5ae0fa95742f"
+  },
+  {
+   "gutenberg_id": 1155,
+   "title": "The Secret Adversary",
+   "author": "Agatha Christie",
+   "chars": 120000,
+   "md5": "614a4bff5ae7b183e4adb9f7284fc4b4"
+  },
+  {
+   "gutenberg_id": 205,
+   "title": "Walden, and On The Duty Of Civil Disobedience",
+   "author": "Henry David Thoreau",
+   "chars": 120000,
+   "md5": "abf9316a4e2845be87a520c3d15372b0"
+  },
+  {
+   "gutenberg_id": 236,
+   "title": "The Jungle Book",
+   "author": "Rudyard Kipling",
+   "chars": 120000,
+   "md5": "f3cf056853ff1890386d8a62727b6b70"
+  },
+  {
+   "gutenberg_id": 1998,
+   "title": "Thus Spake Zarathustra: A Book for All and None",
+   "author": "Friedrich Wilhelm Nietzsche",
+   "chars": 120000,
+   "md5": "fa84edaa9b227c837d75601ba5dedad7"
+  },
+  {
+   "gutenberg_id": 408,
+   "title": "The Souls of Black Folk",
+   "author": "W. E. B. Du Bois",
+   "chars": 120000,
+   "md5": "e47bcbdb1fae790ad5cd927c3d8c388d"
+  },
+  {
+   "gutenberg_id": 23,
+   "title": "Narrative of the Life of Frederick Douglass, an American Slave",
+   "author": "Frederick Douglass",
+   "chars": 120000,
+   "md5": "746de95fc8740964cc8ccd21bc17f385"
+  },
+  {
+   "gutenberg_id": 2814,
+   "title": "Dubliners",
+   "author": "James Joyce",
+   "chars": 120000,
+   "md5": "aa148a37b8d9d1d61ba00d88bc738c5f"
+  },
+  {
+   "gutenberg_id": 4217,
+   "title": "A Portrait of the Artist as a Young Man",
+   "author": "James Joyce",
+   "chars": 120000,
+   "md5": "2630d18a27efdc29ea7a5fb8db39cf3e"
+  },
+  {
+   "gutenberg_id": 3207,
+   "title": "Leviathan",
+   "author": "Thomas Hobbes",
+   "chars": 120000,
+   "md5": "e4ff83ffed0eb3518cff125400890077"
+  },
+  {
+   "gutenberg_id": 4300,
+   "title": "Ulysses",
+   "author": "James Joyce",
+   "chars": 120000,
+   "md5": "b56fe84164668876e7693f562e12d831"
+  },
+  {
+   "gutenberg_id": 2148,
+   "title": "The Works of Edgar Allan Poe — Volume 2",
+   "author": "Edgar Allan Poe",
+   "chars": 120000,
+   "md5": "a375b0c41b96fdfe363602a9fe49b1d4"
+  }
+ ],
+ "qwen4_tokens": 1777972
+}

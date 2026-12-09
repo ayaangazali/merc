@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deadlift-mlx"
+version = "0.1.0"
+description = "Qwen4-35B-A3B long-context decode on Apple Silicon with the full-attention K/V cache on the SSD, token-identical to stock mlx_lm."
+requires-python = ">=3.10"
+dependencies = [
+    "mlx==0.32.5",
+    "mlx-metal==0.32.5",
+    "mlx-lm @ git+https://github.com/ml-explore/mlx-lm.git@3c5fda5c2",
+    "numpy",
+]
+
+[project.scripts]
+deadlift = "deadlift_mlx.cli:main"
+
+[tool.setuptools]
+packages = ["deadlift_mlx"]
+
+[tool.setuptools.package-data]
+deadlift_mlx = ["rd.c"]
