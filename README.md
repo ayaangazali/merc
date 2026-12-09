@@ -29,6 +29,33 @@ Sources: "stock + PLE on disk" and Merc V1 from the V1 benchmark (BENCHMARK.md a
 
 `REPRODUCE.md` runs the same protocol on your Mac.
 
+### Public corpus (anyone can rebuild it)
+
+The tables above use a private lease corpus. This rerun uses 60 Project Gutenberg books that `bench/make_public_corpus.py` rebuilds byte for byte (corpus md5 48ecad8c9be37ae47a4e4fc51ea867d5). The protocol is the same strict one (median of 3, round-robin), and all three arms produced identical tokens at every length.[^e11]
+
+| context | stock mlx_lm tok/s | stock footprint | stock + PLE on disk tok/s | stock + PLE on disk footprint | Merc V1 tok/s | Merc V1 footprint | Merc / stock + PLE on disk |
+|---|---|---|---|---|---|---|---|
+| 32k | 54.7 | 34.5 GiB | 51.9 | 23.7 GiB | 49.6 | 23.3 GiB | 96% |
+| 128k | 51.9 | 37.8 GiB | 49.9 | 27.2 GiB | 50.7 | 23.6 GiB | 102% |
+| 400k | 44.6 | 46.4 GiB | 43.3 | 35.6 GiB | **49.4** | 28.4 GiB | **114%** |
+
+Under a 24 GiB memory limit, with the 2.5 GiB pool a 32 GB Mac gets by default (n=1), on the same corpus: 53.1 tok/s at 128k against stock's 49.6, and 34.7 tok/s at 400k against stock's 10.1 (3.4x). At 1M, Merc decodes at 28.8 tok/s with a 25.7 GiB footprint; stock was not run at 1M.[^e11]
+
+### Best case (conditions listed)
+
+The table above is the typical case (strict protocol). This one is the best legitimate case, measured separately and never mixed with it.
+- Conditions: every arm wired at 24 GiB; ours with the V1 auto pool; n=2 per cell (mean / best); round-robin; token-identical in every cell.
+- Long answers are 256 tokens. Short answers are one sentence (61-64 tokens).[^opt]
+
+| context, answer | stock mlx_lm (PLE in RAM) tok/s | stock + PLE on disk tok/s | Merc V1 tok/s | peak memory stock / + PLE on disk / Merc |
+|---|---|---|---|---|
+| 32k, long | 55.4 / 55.5 | 51.9 / 52.0 | 49.6 / 50.1 | 34.5 / 23.5 / 23.0 GiB |
+| 32k, short | 55.8 / 55.9 | 52.3 / 52.5 | 52.7 / 52.9 | |
+| 400k, long | 44.9 / 45.5 | 43.3 / 43.5 | **49.7 / 49.8** | 46.5 / 35.7 / 28.4 GiB |
+| 400k, short | 47.1 / 47.1 | 45.6 / 45.8 | **49.8 / 50.0** | |
+
+With the pool a 32 GB Mac would get by default (2.5 GiB) and a 24 GiB memory limit: 52.9 tok/s at 128k and 33.6 tok/s at 400k, where stock under the same limit runs at 47.8 and 9.4.[^cap25]
+
 ### Under a 24 GiB memory cap
 
 MLX memory limit set to 24 GiB, n = 1 per row, Merc with a fixed 3 GiB pool (`--pool-gib 3`, the setting of the main benchmark). The limit is soft: over it, MLX frees its cache and waits on queued work instead of failing. So this shows the speed each side keeps under the cap. It does not emulate a 32 GB Mac's swap.[^capproto]
@@ -179,6 +206,7 @@ The defaults are the V1 settings: `--pool-gib auto`, PLE tables on disk, prefill
 - **Prefill takes 18 to 24% longer than stock** (32k: 20.5 against 17.3 s; 128k: 97.0 against 80.4 s; 400k: 384.3 against 309.4 s), because K/V is written to the SSD as prefill runs. 1M takes 28.8 minutes to the first token.[^v1f]
 - **Up to 128k it decodes at 93% of stock** (32k: 47.7 against 51.4 tok/s; 128k: 45.2 against 48.8). At short contexts Merc is bound by host time per token, not by the GPU or the SSD.[^v1f][^v12]
 - **When the pool cannot hold the context, 400k is slower than stock.** With a 3 GiB pool, 29.8 against 41.9 tok/s, because 3.86% of picks miss the pool and wait on the SSD.[^bm400] Macs whose GPU budget caps the auto pool below the context size are in that regime; it has not been measured on one. At 1M the 10 GiB cap leaves misses too: 27.8 tok/s at a 34.7 GB footprint.[^v1f]
+- **Cold caches cost speed.** The n-gram tables and the K/V misses are read from disk. On the test machine the OS keeps the tables cached. With every decode read uncached, 400k decode drops from 46.9 to 33.5 tok/s with the auto pool, and from 33.3 to 28.3 tok/s with the 2.5 GiB pool a 32 GB Mac gets. A Mac with little spare RAM will sit between those numbers.[^e9]
 - **MLX on Apple Silicon only.** There is no CUDA or CPU path.
 - **Tested on one machine:** a single Mac Studio M3 Ultra with 96 GiB. The 32 GB figures come from capping MLX memory at 24 GiB on that machine, not from a real 32 GB Mac, whose SSD and swap behaviour may differ.[^capproto][^hw]
 - **One model:** Qwen4-35B-A3B 4-bit. The method needs a model whose attention already selects blocks.
@@ -200,6 +228,9 @@ The slot table and the deferred check are engineering, not a new algorithm. The 
 MIT for the code in this repository (see `LICENSE`), **draft, pending owner confirmation**. The model is not part of this repository: Qwen4-35B-A3B is released by Qwen under Apache 2.0, and the 4-bit conversion is mlx-community's.
 
 ## Sources
+
+[^opt]: research/longctx_mac/BENCHMARK.md, "Optimistic profile results" (amendment 2 as trimmed); EXPERIMENTS.md LTX-E7.
+[^cap25]: research/longctx_mac/BENCHMARK.md, amendment 4 results; EXPERIMENTS.md LTX-E10. Stock under the cap: LTX-E6.
 
 Every number above comes from `research/longctx_mac/BENCHMARK.md` (pre-registered benchmark run on commit 27c50d3, and its amendment 1, the V1 benchmark run on V1's code) or an `EXPERIMENTS.md` entry, in the research repository. GB figures in prose are those GiB values times 1.074.
 
@@ -233,3 +264,6 @@ Every number above comes from `research/longctx_mac/BENCHMARK.md` (pre-registere
 ## Built by Own Weights
 
 Want models like this, built for you and running on your own hardware? → [ownweights.com](https://ownweights.com)
+
+[^e9]: EXPERIMENTS.md LTX-E9 (launch gates: SSD table, cold-cache check, resume vs `save_prompt_cache`), commit dabc4ed.
+[^e11]: EXPERIMENTS.md LTX-E11 (BENCHMARK.md amendment 5), commit 10bde71; rows in bm/bmp_main_rows.jsonl and bm/bmp_cap_rows.jsonl.
