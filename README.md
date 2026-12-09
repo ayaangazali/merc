@@ -229,3 +229,7 @@ Every number above comes from `research/longctx_mac/BENCHMARK.md` (pre-registere
 [^fixes]: PLAN.md section 10, phase 0 (a), (b), (d), and EXPERIMENTS.md LTX-E5-0a, LTX-E5-0b, LTX-E5-0d.
 [^spread]: BENCHMARK.md, "Reporting", and EXPERIMENTS.md LTX-E5-SB: ours spread 5 to 6 tok/s between separate runs at 32k and 128k.
 [^prior]: PLAN.md section 3 and section 8: MSA2 and MFlashKV roles, related systems, and the engineering-not-algorithm statement.
+
+## Built by Own Weights
+
+Want models like this, built for you and running on your own hardware? → [ownweights.com](https://ownweights.com)
