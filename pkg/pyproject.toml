@@ -3,7 +3,7 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "deadlift-mlx"
+name = "merc-mlx"
 version = "0.1.0"
 description = "Qwen4-35B-A3B long-context decode on Apple Silicon with the full-attention K/V cache on the SSD, token-identical to stock mlx_lm."
 requires-python = ">=3.10"
@@ -15,10 +15,10 @@ dependencies = [
 ]
 
 [project.scripts]
-deadlift = "deadlift_mlx.cli:main"
+merc = "merc_mlx.cli:main"
 
 [tool.setuptools]
-packages = ["deadlift_mlx"]
+packages = ["merc_mlx"]
 
 [tool.setuptools.package-data]
-deadlift_mlx = ["rd.c"]
+merc_mlx = ["rd.c"]

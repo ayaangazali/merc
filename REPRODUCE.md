@@ -1,6 +1,6 @@
-# Reproducing the Deadlift benchmark (Version 1, exact mode)
+# Reproducing the Merc benchmark (Version 1, exact mode)
 
-`run_benchmark.sh` runs the pre-registered protocol in `BENCHMARK.md` on your Mac. It runs Qwen4-35B-A3B (4-bit MLX) at 32k, 128k and 400k tokens of context and compares stock `mlx_lm` with Deadlift. Deadlift keeps the full-attention K/V cache on the SSD and reads PLE tables from disk. The headline claim is exactness: at every length, every arm must generate the same greedy tokens. The script checks this with an md5 of the token ids.
+`run_benchmark.sh` runs the pre-registered protocol in `BENCHMARK.md` on your Mac. It runs Qwen4-35B-A3B (4-bit MLX) at 32k, 128k and 400k tokens of context and compares stock `mlx_lm` with Merc. Merc keeps the full-attention K/V cache on the SSD and reads PLE tables from disk. The headline claim is exactness: at every length, every arm must generate the same greedy tokens. The script checks this with an md5 of the token ids.
 
 ## What runs
 
@@ -10,8 +10,8 @@ Four arms; `ARMS` picks which run (default `A B V`). Each run is a separate proc
 |---|---|---|
 | A | stock, PLE tables in RAM, wired limit 24 GiB | `--mode stock --wired-gib 24 --mem-limit-gb 80` |
 | B | stock, PLE tables read from disk | `--mode stock --ple-disk --mem-limit-gb 80` |
-| C | Deadlift, main benchmark setting: SSD K/V, 3 GiB GPU block pool, PLE on disk | `--mode ssdkv --ple-disk --pool-gib 3 --margin 2 --no-hist-prefetch --mem-limit-gb 36` |
-| V | Deadlift V1 (the installed default): SSD K/V, pool sized to the whole context up to 10 GiB, PLE on disk | `--mode ssdkv --ple-disk --pool-gib auto --margin 2 --no-hist-prefetch --mem-limit-gb 36` |
+| C | Merc, main benchmark setting: SSD K/V, 3 GiB GPU block pool, PLE on disk | `--mode ssdkv --ple-disk --pool-gib 3 --margin 2 --no-hist-prefetch --mem-limit-gb 36` |
+| V | Merc V1 (the installed default): SSD K/V, pool sized to the whole context up to 10 GiB, PLE on disk | `--mode ssdkv --ple-disk --pool-gib auto --margin 2 --no-hist-prefetch --mem-limit-gb 36` |
 
 Every run also gets `--tokens T --decode 256 --prefill-step 8192 --min-free-gb <need>`, with T = 32768, 131072 or 409600.
 
@@ -142,7 +142,7 @@ That is about 67 minutes in total for arms A, B and C, plus the model download; 
 
 The script prints three blocks.
 
-1. **Cells**, from `bm_sum.py`, one row per context and arm. `bm_sum.py` and `bm_rows.py` label every Deadlift run "C", whatever its pool, so run C and V in separate `OUT` directories if you want both. `context` is the actual prompt length in tokens. Then n, then decode tok/s, TTFT (time to first token, which includes the full prefill), MLX peak GiB and max footprint GiB, each as median [min, max] over the runs. Then the needle hits, the free GB at start, and the tokens generated per run.
+1. **Cells**, from `bm_sum.py`, one row per context and arm. `bm_sum.py` and `bm_rows.py` label every Merc run "C", whatever its pool, so run C and V in separate `OUT` directories if you want both. `context` is the actual prompt length in tokens. Then n, then decode tok/s, TTFT (time to first token, which includes the full prefill), MLX peak GiB and max footprint GiB, each as median [min, max] over the runs. Then the needle hits, the free GB at start, and the tokens generated per run.
 2. **Token identity**, one line per context: the arms that ran, the generated length, the needle depth, the distinct md5 values, and `identical: yes` or `identical: no (<arm> diverges at token i)`. Expect exactly one md5 and `identical: yes` at every context. Anything else is an exactness failure. Please report it with `rows.jsonl`.
 3. **Not run or failed**: cells skipped by the free-memory check, and runs that exited non-zero, with the path to each log.
 
@@ -163,7 +163,7 @@ Our numbers (BENCHMARK.md, decode tok/s median [min, max], lifetime max footprin
 Things to know when comparing:
 V1 benchmark (BENCHMARK.md amendment 1, a separate session), arms B and V:
 
-| context | B stock, PLE on disk | V Deadlift V1 |
+| context | B stock, PLE on disk | V Merc V1 |
 |---|---|---|
 | 32k | 51.35 [51.34, 51.36], 23.80 | 47.74 [46.44, 50.30], 23.37 |
 | 128k | 48.81 [43.06, 49.36], 27.25 | 45.16 [39.53, 50.40], 23.67 |

@@ -10,21 +10,21 @@ die() { printf '\nerror: %s\n' "$*" >&2; exit 1; }
 
 usage() {
     cat <<USAGE
-deadlift installer
+merc installer
 
-  curl -fsSL https://raw.githubusercontent.com/ayaangazali/deadlift/main/install.sh | bash
-  curl -fsSL https://raw.githubusercontent.com/ayaangazali/deadlift/main/install.sh | bash -s -- --no-model
+  curl -fsSL https://raw.githubusercontent.com/ayaangazali/merc/main/install.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/ayaangazali/merc/main/install.sh | bash -s -- --no-model
 
 options:
   --no-model    install the software only; skip the ~31 GB model download and the chat
   -h, --help    show this help
 
 environment:
-  DEADLIFT_HOME    install location (default: ~/.deadlift)
-  DEADLIFT_SOURCE  package to install (default: the deadlift-mlx git repository)
+  MERC_HOME    install location (default: ~/.merc)
+  MERC_SOURCE  package to install (default: the merc-mlx git repository)
 
 uninstall:
-  rm -rf ~/.deadlift ~/.local/bin/deadlift
+  rm -rf ~/.merc ~/.local/bin/merc
 USAGE
 }
 
@@ -38,26 +38,26 @@ main() {
         esac
     done
 
-    local home="${DEADLIFT_HOME:-$HOME/.deadlift}"
-    local source="${DEADLIFT_SOURCE:-deadlift-mlx @ git+https://github.com/ayaangazali/deadlift.git#subdirectory=pkg}"
+    local home="${MERC_HOME:-$HOME/.merc}"
+    local source="${MERC_SOURCE:-merc-mlx @ git+https://github.com/ayaangazali/merc.git#subdirectory=pkg}"
     local venv="$home/venv"
     local bin="$HOME/.local/bin"
     local hf="${HF_HOME:-$home/hf}"
 
     step "Checking this Mac"
-    [ "$(uname -s)" = Darwin ] || die "deadlift runs on macOS only (this is $(uname -s))."
-    [ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ] || die "deadlift needs a Mac with Apple Silicon (M1 or later). Intel Macs are not supported."
+    [ "$(uname -s)" = Darwin ] || die "merc runs on macOS only (this is $(uname -s))."
+    [ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ] || die "merc needs a Mac with Apple Silicon (M1 or later). Intel Macs are not supported."
     [ "$(uname -m)" = arm64 ] || die "this Terminal runs under Rosetta (x86_64). Open Terminal without 'Open using Rosetta' and run the command again."
     local macos major
     macos="$(sw_vers -productVersion)"
     major="${macos%%.*}"
-    [ "$major" -ge 14 ] || die "deadlift needs macOS 14 (Sonoma) or later; this Mac runs macOS $macos. Update macOS in System Settings > General > Software Update."
+    [ "$major" -ge 14 ] || die "merc needs macOS 14 (Sonoma) or later; this Mac runs macOS $macos. Update macOS in System Settings > General > Software Update."
     info "Apple Silicon, macOS $macos"
 
     local mem_gb=$(( $(/usr/sbin/sysctl -n hw.memsize) / 1073741824 ))
     info "${mem_gb} GB unified memory"
     if [ "$mem_gb" -lt 32 ]; then
-        [ "$no_model" = 1 ] || die "deadlift needs a Mac with 32 GB of memory or more (it peaks near 24 GiB); this Mac has ${mem_gb} GB. Use --no-model to install the software only."
+        [ "$no_model" = 1 ] || die "merc needs a Mac with 32 GB of memory or more (it peaks near 24 GiB); this Mac has ${mem_gb} GB. Use --no-model to install the software only."
         info "warning: under 32 GB, the model will not run well on this Mac"
     fi
 
@@ -101,18 +101,18 @@ main() {
         "$uv" venv --quiet --python "$PY_VERSION" "$venv"
     fi
 
-    step "Installing deadlift-mlx and its pinned MLX versions"
+    step "Installing merc-mlx and its pinned MLX versions"
     info "$source"
-    "$uv" pip install --quiet --python "$venv/bin/python" --reinstall-package deadlift-mlx "$source"
-    [ -x "$venv/bin/deadlift" ] || die "the deadlift command was not installed into $venv/bin"
+    "$uv" pip install --quiet --python "$venv/bin/python" --reinstall-package merc-mlx "$source"
+    [ -x "$venv/bin/merc" ] || die "the merc command was not installed into $venv/bin"
 
-    step "Putting the deadlift command in $bin"
-    cat > "$bin/deadlift" <<LAUNCHER
+    step "Putting the merc command in $bin"
+    cat > "$bin/merc" <<LAUNCHER
 #!/bin/sh
 export HF_HOME="\${HF_HOME:-$hf}"
-exec "$venv/bin/deadlift" "\$@"
+exec "$venv/bin/merc" "\$@"
 LAUNCHER
-    chmod +x "$bin/deadlift"
+    chmod +x "$bin/merc"
     case ":$PATH:" in
         *":$bin:"*) info "$bin is on PATH" ;;
         *)
@@ -129,22 +129,22 @@ LAUNCHER
 
     if [ "$no_model" = 1 ]; then
         step "Done (software only, --no-model)"
-        info "check the setup:  deadlift doctor"
-        info "start chatting:   deadlift chat    (downloads the ~31 GB model on first run)"
+        info "check the setup:  merc doctor"
+        info "start chatting:   merc chat    (downloads the ~31 GB model on first run)"
         return
     fi
 
     step "Downloading $MODEL_ID (about 31 GB, resumes if interrupted)"
-    HF_HOME="$hf" "$venv/bin/python" -c 'from huggingface_hub import snapshot_download; from deadlift_mlx.generate import MODEL, REVISION; print("    " + snapshot_download(MODEL, revision=REVISION))'
+    HF_HOME="$hf" "$venv/bin/python" -c 'from huggingface_hub import snapshot_download; from merc_mlx.generate import MODEL, REVISION; print("    " + snapshot_download(MODEL, revision=REVISION))'
 
     step "Installed"
-    info "chat:     deadlift chat [document.txt]"
-    info "check:    deadlift doctor | deadlift bench | deadlift verify document.txt"
-    info "remove:   rm -rf $home $bin/deadlift"
+    info "chat:     merc chat [document.txt]"
+    info "check:    merc doctor | merc bench | merc verify document.txt"
+    info "remove:   rm -rf $home $bin/merc"
 
     if [ -t 1 ] && { : </dev/tty; } 2>/dev/null; then
         step "Starting a chat (Ctrl-D to quit)"
-        exec "$bin/deadlift" chat </dev/tty
+        exec "$bin/merc" chat </dev/tty
     fi
 }
 

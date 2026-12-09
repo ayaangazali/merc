@@ -7,7 +7,7 @@ import mlx.core as mx
 from mlx_lm import load
 from mlx_lm.generate import generate_step
 
-from deadlift_mlx import ple_disk
+from merc_mlx import ple_disk
 
 MODEL = "mlx-community/Qwen4-35B-A3B-4bit-text"
 REVISION = "a273992c21ffb7ce7fdfd67c360a6497d5bb364f"
@@ -52,7 +52,7 @@ def pool(a, ssdkv):
 
 
 def flash_cache(model, a, n_prompt):
-    from deadlift_mlx import ssdkv
+    from merc_mlx import ssdkv
 
     return ssdkv.make_cache(model, max_tokens=n_prompt + a.max_tokens + 16, directory=a.kv_dir, pool_gib=pool(a, ssdkv), hist_prefetch=False)
 
@@ -73,9 +73,9 @@ def run(model, tok, ids, cache, a, on_token=None):
 
 
 def main():
-    from deadlift_mlx import ssdkv
+    from merc_mlx import ssdkv
 
-    a = add_args(argparse.ArgumentParser(prog="python -m deadlift_mlx.generate")).parse_args()
+    a = add_args(argparse.ArgumentParser(prog="python -m merc_mlx.generate")).parse_args()
     model, tok, ids = setup(a)
     cache = flash_cache(model, a, len(ids))
     det = tok.detokenizer
@@ -95,7 +95,7 @@ def main():
     print(det.last_segment, flush=True)
     steps = max(len(out) - 1, 0)
     rate = steps / (end - first) if first and end > first else 0.0
-    print(f"[deadlift] prompt {len(ids)} tok | ttft {first - t0:.1f} s | decode {rate:.2f} tok/s over {steps} steps | peak {mx.get_peak_memory() / 2**30:.2f} GiB", file=sys.stderr, flush=True)
+    print(f"[merc] prompt {len(ids)} tok | ttft {first - t0:.1f} s | decode {rate:.2f} tok/s over {steps} steps | peak {mx.get_peak_memory() / 2**30:.2f} GiB", file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":

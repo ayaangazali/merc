@@ -1,10 +1,10 @@
-# Deadlift
+# Merc
 
 Exact long-context Qwen4 on Apple Silicon, with the K/V cache on the SSD.
 
-Qwen4-35B-A3B already decides, at every step, which small part of its history it needs: its sparse attention indexer keeps 512 blocks of 4 tokens per full-attention layer, whatever the context length.[^arch] Deadlift takes that literally. The full key/value history goes to a file on the SSD, and only the picked blocks are paged into a GPU block pool. The n-gram embedding (PLE) tables are read from disk too. On the same weights, greedy output is token-for-token identical to stock `mlx_lm` at every length compared with stock (32k, 128k, 400k).[^v1f]
+Qwen4-35B-A3B already decides, at every step, which small part of its history it needs: its sparse attention indexer keeps 512 blocks of 4 tokens per full-attention layer, whatever the context length.[^arch] Merc takes that literally. The full key/value history goes to a file on the SSD, and only the picked blocks are paged into a GPU block pool. The n-gram embedding (PLE) tables are read from disk too. On the same weights, greedy output is token-for-token identical to stock `mlx_lm` at every length compared with stock (32k, 128k, 400k).[^v1f]
 
-At 400k tokens, Deadlift V1 decodes at 49.4 tok/s in a 30.5 GB process. Stock with its PLE tables on disk decodes at 43.1 tok/s in 38.3 GB, and stock as people usually run it at 42.3 tok/s in 49.9 GB.[^v1f][^bm400] Under a 25.8 GB (24 GiB) memory cap, about the GPU working set of a 32 GB Mac, stock falls to 9.4 tok/s at 400k while Deadlift with a small pool keeps 29.8 tok/s.[^cap]
+At 400k tokens, Merc V1 decodes at 49.4 tok/s in a 30.5 GB process. Stock with its PLE tables on disk decodes at 43.1 tok/s in 38.3 GB, and stock as people usually run it at 42.3 tok/s in 49.9 GB.[^v1f][^bm400] Under a 25.8 GB (24 GiB) memory cap, about the GPU working set of a 32 GB Mac, stock falls to 9.4 tok/s at 400k while Merc with a small pool keeps 29.8 tok/s.[^cap]
 
 This is Version 1, the exact mode. There is no lossy option in it: no approximate attention, no compressed K/V, no low-bit experts.[^rules]
 
@@ -12,34 +12,34 @@ This is Version 1, the exact mode. There is no lossy option in it: no approximat
 
 Mac Studio M3 Ultra (96 GiB), mlx-community/Qwen4-35B-A3B-4bit-text, greedy decoding of up to 256 tokens. Each cell is the median of 3 runs, one process per run, unless marked. Footprint is the lifetime maximum physical footprint of the process. Prose gives decimal GB (1 GiB = 1.074 GB); tables give GiB as measured. "32 GB Mac" is Apple's product name.
 
-| context | stock mlx_lm tok/s | stock footprint | stock + PLE on disk tok/s | stock + PLE on disk footprint | Deadlift V1 tok/s | Deadlift V1 footprint | Deadlift / stock + PLE on disk |
+| context | stock mlx_lm tok/s | stock footprint | stock + PLE on disk tok/s | stock + PLE on disk footprint | Merc V1 tok/s | Merc V1 footprint | Merc / stock + PLE on disk |
 |---|---|---|---|---|---|---|---|
 | 32k | 52.4 | 34.4 GiB | 51.4 | 23.8 GiB | 47.7 | 23.4 GiB | 93% |
 | 128k | 49.1 | 38.0 GiB | 48.8 | 27.3 GiB | 45.2 | 23.7 GiB | 93% |
 | 400k | 42.3 (n=2) | 46.4 GiB | 43.1 | 35.7 GiB | **49.4** | 28.4 GiB | **115%** |
 | 1M | not run | | not run | | 27.8 (n=1) | 32.4 GiB | |
 
-Sources: "stock + PLE on disk" and Deadlift V1 from the V1 benchmark (BENCHMARK.md amendment 1)[^v1f]; "stock mlx_lm" from the main benchmark run, same protocol, same stock code.[^bm32][^bm128][^bm400]
+Sources: "stock + PLE on disk" and Merc V1 from the V1 benchmark (BENCHMARK.md amendment 1)[^v1f]; "stock mlx_lm" from the main benchmark run, same protocol, same stock code.[^bm32][^bm128][^bm400]
 
 - "stock mlx_lm" is stock as people run it (PLE tables in RAM), except the wired limit is capped at 24 GiB on the shared test machine. `mlx_lm generate` on its own wires up to Metal's recommended working set.[^bmarm]
-- "stock + PLE on disk" is stock attention and cache with the PLE tables read from disk the way Deadlift reads them. It isolates what the SSD K/V path itself costs and saves.
-- Deadlift V1 runs with `--pool-gib auto`: the pool holds the whole context, capped at 10 GiB. At 400k that is a 7.8 GiB pool with no misses, and every Deadlift run beat every stock run.[^v1f][^v11]
-- Time to first token, stock + PLE on disk against Deadlift: 17.3 against 20.5 s at 32k, 80.4 against 97.0 s at 128k, 309.4 against 384.3 s at 400k. Deadlift at 1M: 1,728.8 s (28.8 minutes).[^v1f]
+- "stock + PLE on disk" is stock attention and cache with the PLE tables read from disk the way Merc reads them. It isolates what the SSD K/V path itself costs and saves.
+- Merc V1 runs with `--pool-gib auto`: the pool holds the whole context, capped at 10 GiB. At 400k that is a 7.8 GiB pool with no misses, and every Merc run beat every stock run.[^v1f][^v11]
+- Time to first token, stock + PLE on disk against Merc: 17.3 against 20.5 s at 32k, 80.4 against 97.0 s at 128k, 309.4 against 384.3 s at 400k. Merc at 1M: 1,728.8 s (28.8 minutes).[^v1f]
 - At 1M the pool is capped at 10 GiB (39% of the context), so some picks miss and wait on the SSD.[^v1f] In a separate stock run at 1M, stock decoded at 31.6 tok/s with a 56.1 GB footprint.[^s1m]
 
 `REPRODUCE.md` runs the same protocol on your Mac.
 
 ### Under a 24 GiB memory cap
 
-MLX memory limit set to 24 GiB, n = 1 per row, Deadlift with a fixed 3 GiB pool (`--pool-gib 3`, the setting of the main benchmark). The limit is soft: over it, MLX frees its cache and waits on queued work instead of failing. So this shows the speed each side keeps under the cap. It does not emulate a 32 GB Mac's swap.[^capproto]
+MLX memory limit set to 24 GiB, n = 1 per row, Merc with a fixed 3 GiB pool (`--pool-gib 3`, the setting of the main benchmark). The limit is soft: over it, MLX frees its cache and waits on queued work instead of failing. So this shows the speed each side keeps under the cap. It does not emulate a 32 GB Mac's swap.[^capproto]
 
-| context | stock + PLE on disk tok/s | stock footprint | Deadlift tok/s | Deadlift footprint |
+| context | stock + PLE on disk tok/s | stock footprint | Merc tok/s | Merc footprint |
 |---|---|---|---|---|
 | 128k | 47.8 | 25.0 GiB | 48.5 | 23.7 GiB |
 | 400k | **9.4** | 33.2 GiB | **29.8** | 24.4 GiB |
 | 1M | not run | | 28.9 | 25.7 GiB |
 
-At 400k, stock still needs 35.6 GB. Its decode drops from 41.9 to 9.4 tok/s (4.4x slower) and its time to first token goes from 312 to 684 s. Deadlift stays at 26.2 GB and runs at the same 29.8 tok/s as uncapped.[^cap] At 1M it decodes at 28.9 tok/s at a 27.6 GB footprint; stock was not run at 1M in this benchmark (it needed 64 GB free and the machine had 61).[^cap1m]
+At 400k, stock still needs 35.6 GB. Its decode drops from 41.9 to 9.4 tok/s (4.4x slower) and its time to first token goes from 312 to 684 s. Merc stays at 26.2 GB and runs at the same 29.8 tok/s as uncapped.[^cap] At 1M it decodes at 28.9 tok/s at a 27.6 GB footprint; stock was not run at 1M in this benchmark (it needed 64 GB free and the machine had 61).[^cap1m]
 
 ### V1 status
 
@@ -53,20 +53,20 @@ At 400k, stock still needs 35.6 GB. Its decode drops from 41.9 to 9.4 tok/s (4.4
 
 ## Exactness
 
-The claim: with greedy decoding, Deadlift produces the same token ids as stock `mlx_lm` on the same weights, at every length compared with stock (32k, 128k, 400k).
+The claim: with greedy decoding, Merc produces the same token ids as stock `mlx_lm` on the same weights, at every length compared with stock (32k, 128k, 400k).
 
 What has been checked:
 
-- Main benchmark: at 32k, 128k and 400k, every run of every arm (stock, stock + PLE on disk, Deadlift with a 3 GiB pool) generated the same token sequence, one md5 per length, 26 runs in all.[^bm32][^bm128][^bm400] The capped 128k and 400k runs produced the same tokens as the uncapped ones.[^cap]
-- V1 benchmark: all 18 runs of stock + PLE on disk and Deadlift V1 at 32k, 128k and 400k have the same md5 as the main benchmark at each length. The Deadlift V1 run at 1M has the same md5 as the earlier Deadlift run at 1M.[^v1f]
+- Main benchmark: at 32k, 128k and 400k, every run of every arm (stock, stock + PLE on disk, Merc with a 3 GiB pool) generated the same token sequence, one md5 per length, 26 runs in all.[^bm32][^bm128][^bm400] The capped 128k and 400k runs produced the same tokens as the uncapped ones.[^cap]
+- V1 benchmark: all 18 runs of stock + PLE on disk and Merc V1 at 32k, 128k and 400k have the same md5 as the main benchmark at each length. The Merc V1 run at 1M has the same md5 as the earlier Merc run at 1M.[^v1f]
 - Heavy eviction: on the real model, 64 of 64 tokens identical at 8k and 32k with a 3 GiB pool and with a 0.25 GiB pool, where blocks are evicted and re-read all the time.[^exact]
 - Tiny-model tests on CPU and Metal with forced eviction, including the fixes for a stale flag after a second prefill, a gather before a pending row was settled, and dropped background write errors.[^fixes]
 - 1M: token identity against stock pending. Stock was not run at 1M in the benchmark.[^cap1m]
 
-How to check it yourself: `deadlift verify` (or `python -m deadlift_mlx.verify`) runs the same prompt through stock `mlx_lm` in a separate process that never imports `deadlift_mlx`, then through Deadlift, with greedy decoding, and compares the generated token ids.
+How to check it yourself: `merc verify` (or `python -m merc_mlx.verify`) runs the same prompt through stock `mlx_lm` in a separate process that never imports `merc_mlx`, then through Merc, with greedy decoding, and compares the generated token ids.
 
 ```sh
-python -m deadlift_mlx.verify doc.txt --max-tokens 256
+python -m merc_mlx.verify doc.txt --max-tokens 256
 ```
 
 It prints one JSON line with `identical` and `first_divergence`, and exits 1 on a mismatch. Both runs use the same chat template (thinking off), prefill step and PLE setting.
@@ -121,28 +121,28 @@ Prefill uses dense attention over the history for each 8,192-token chunk. A pref
 Paste this into Terminal on an Apple Silicon Mac with 32 GB of memory or more and macOS 14 or later:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ayaangazali/deadlift/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/ayaangazali/merc/main/install.sh | bash
 ```
 
 While the repository is private, this line does not work: `raw.githubusercontent.com` and the package install need GitHub access to the repository. Until it is public, use [Install from source](#install-from-source) with a GitHub login that can read it.
 
-It checks the Mac (Apple Silicon, macOS version, memory, the Xcode Command Line Tools, free disk space), installs [uv](https://docs.astral.sh/uv/) if it is missing, builds an isolated Python environment in `~/.deadlift` with the pinned MLX versions, downloads `mlx-community/Qwen4-35B-A3B-4bit-text` (about 31 GB) into `~/.deadlift/hf`, puts a `deadlift` command in `~/.local/bin`, and starts a chat. It never uses `sudo` and is safe to run again; a re-run updates the package and resumes an interrupted download. Keep free SSD space for the K/V file on top of the model: about 20 KB per token of context, 21.3 GB at 1M tokens.
+It checks the Mac (Apple Silicon, macOS version, memory, the Xcode Command Line Tools, free disk space), installs [uv](https://docs.astral.sh/uv/) if it is missing, builds an isolated Python environment in `~/.merc` with the pinned MLX versions, downloads `mlx-community/Qwen4-35B-A3B-4bit-text` (about 31 GB) into `~/.merc/hf`, puts a `merc` command in `~/.local/bin`, and starts a chat. It never uses `sudo` and is safe to run again; a re-run updates the package and resumes an interrupted download. Keep free SSD space for the K/V file on top of the model: about 20 KB per token of context, 21.3 GB at 1M tokens.
 
-Options: `bash -s -- --no-model` installs the software only (no download, no chat); `DEADLIFT_HOME=/path` installs somewhere other than `~/.deadlift`.
+Options: `bash -s -- --no-model` installs the software only (no download, no chat); `MERC_HOME=/path` installs somewhere other than `~/.merc`.
 
 ```sh
-deadlift chat [document.txt]       # multi-turn chat; a document opens the first turn
-deadlift verify document.txt       # token identity against stock mlx_lm
-deadlift bench                     # quick decode tok/s check
-deadlift doctor                    # environment, free memory, GPU wired limit, disk space
+merc chat [document.txt]       # multi-turn chat; a document opens the first turn
+merc verify document.txt       # token identity against stock mlx_lm
+merc bench                     # quick decode tok/s check
+merc doctor                    # environment, free memory, GPU wired limit, disk space
 ```
 
-`deadlift chat` keeps one SSD K/V cache for the whole session, so each turn prefills only its own new tokens, never the history. `--max-context` (default 1,048,576) caps the session length and `--max-tokens` (default 2048) caps each reply.
+`merc chat` keeps one SSD K/V cache for the whole session, so each turn prefills only its own new tokens, never the history. `--max-context` (default 1,048,576) caps the session length and `--max-tokens` (default 2048) caps each reply.
 
 Uninstall:
 
 ```sh
-rm -rf ~/.deadlift ~/.local/bin/deadlift
+rm -rf ~/.merc ~/.local/bin/merc
 ```
 
 ### Install from source
@@ -152,45 +152,45 @@ Requirements: a Mac with Apple Silicon, Python 3, the Xcode Command Line Tools (
 Tested with macOS 26.5.1, mlx 0.32.5, mlx-metal 0.32.5 and mlx_lm 0.32.3.dev26+g3c5fda5c2.[^hw]
 
 ```sh
-git clone https://github.com/ayaangazali/deadlift.git
-cd deadlift
+git clone https://github.com/ayaangazali/merc.git
+cd merc
 pip install -e ./pkg
 ```
 
-The package ships `ssdkv.py`, `ple_disk.py` and `rd.c` copied from research commit 2342a04, the V1 final code the V1 benchmark ran (its decode path is unchanged from the benchmarked code); `deadlift_mlx._source.SOURCE_COMMIT` records it.[^v1f]
+The package ships `ssdkv.py`, `ple_disk.py` and `rd.c` copied from research commit 2342a04, the V1 final code the V1 benchmark ran (its decode path is unchanged from the benchmarked code); `merc_mlx._source.SOURCE_COMMIT` records it.[^v1f]
 
 The model is `mlx-community/Qwen4-35B-A3B-4bit-text`. The benchmark used snapshot `a273992c21ffb7ce7fdfd67c360a6497d5bb364f`.[^hw]
 
 ## Usage
 
 ```sh
-python -m deadlift_mlx.generate long_document.txt \
+python -m merc_mlx.generate long_document.txt \
   --model mlx-community/Qwen4-35B-A3B-4bit-text \
   --max-tokens 256 \
   --kv-dir /path/on/ssd
 ```
 
-The prompt file is the first argument; without it the prompt is read from stdin. `python -m deadlift_mlx.generate --help` lists every option. A Hugging Face id is downloaded to a local snapshot first (the default model at the benchmarked revision), because the PLE tables are read from the `.safetensors` files.
+The prompt file is the first argument; without it the prompt is read from stdin. `python -m merc_mlx.generate --help` lists every option. A Hugging Face id is downloaded to a local snapshot first (the default model at the benchmarked revision), because the PLE tables are read from the `.safetensors` files.
 
 The defaults are the V1 settings: `--pool-gib auto`, PLE tables on disk, prefill step 8192 (the 1M runs used 4096), margin 2 and the history prefetch off.[^v1f] `--pool-gib auto` sizes the pool to hold the whole context, capped at 10 GiB and at the Mac's GPU working-set budget minus 21.5 GiB for the weights (at least 1 GiB). On the 96 GiB test Mac only the 10 GiB cap applied; the lower cap a 32 GB Mac gets has not been benchmarked on one. `--pool-gib 3` is the setting of the main benchmark and the 24 GiB cap rows.[^bmarm] `--no-ple-disk` loads the 11.5 GB of PLE tables into RAM instead, so the footprint grows by about that much (stock against stock + PLE on disk at 32k: 37.0 against 25.4 GB).[^bm32] The K/V file goes in `--kv-dir`; put it on the internal SSD.
 
 ## Limitations
 
 - **Prefill takes 18 to 24% longer than stock** (32k: 20.5 against 17.3 s; 128k: 97.0 against 80.4 s; 400k: 384.3 against 309.4 s), because K/V is written to the SSD as prefill runs. 1M takes 28.8 minutes to the first token.[^v1f]
-- **Up to 128k it decodes at 93% of stock** (32k: 47.7 against 51.4 tok/s; 128k: 45.2 against 48.8). At short contexts Deadlift is bound by host time per token, not by the GPU or the SSD.[^v1f][^v12]
+- **Up to 128k it decodes at 93% of stock** (32k: 47.7 against 51.4 tok/s; 128k: 45.2 against 48.8). At short contexts Merc is bound by host time per token, not by the GPU or the SSD.[^v1f][^v12]
 - **When the pool cannot hold the context, 400k is slower than stock.** With a 3 GiB pool, 29.8 against 41.9 tok/s, because 3.86% of picks miss the pool and wait on the SSD.[^bm400] Macs whose GPU budget caps the auto pool below the context size are in that regime; it has not been measured on one. At 1M the 10 GiB cap leaves misses too: 27.8 tok/s at a 34.7 GB footprint.[^v1f]
 - **MLX on Apple Silicon only.** There is no CUDA or CPU path.
 - **Tested on one machine:** a single Mac Studio M3 Ultra with 96 GiB. The 32 GB figures come from capping MLX memory at 24 GiB on that machine, not from a real 32 GB Mac, whose SSD and swap behaviour may differ.[^capproto][^hw]
 - **One model:** Qwen4-35B-A3B 4-bit. The method needs a model whose attention already selects blocks.
-- Speeds vary between separate runs on the shared test machine: Deadlift V1 ranged 39.5 to 50.4 tok/s at 128k.[^v1f][^spread]
+- Speeds vary between separate runs on the shared test machine: Merc V1 ranged 39.5 to 50.4 tok/s at 128k.[^v1f][^spread]
 
 ## Prior art and credits
 
-- **Qwen** for Qwen4-35B-A3B and its sparse attention indexer. The weights are Qwen's, released under Apache 2.0; this repository ships no weights. **mlx-community** for the 4-bit MLX conversion Deadlift runs.
-- **MLX** and **mlx-lm** from Apple, which Deadlift patches and is checked against.
+- **Qwen** for Qwen4-35B-A3B and its sparse attention indexer. The weights are Qwen's, released under Apache 2.0; this repository ships no weights. **mlx-community** for the 4-bit MLX conversion Merc runs.
+- **MLX** and **mlx-lm** from Apple, which Merc patches and is checked against.
 - **MSA2** (MiniMax Sparse Attention 2, arXiv 2612.07395): block-sparse attention where only selected blocks are read, so the cache can sit off the GPU. Here that half is Qwen4's native indexer, unchanged.[^prior]
 - **MFlashKV** (arXiv 2612.09588): model and storage co-design that serves sparse attention from flash. Here that half is our own implementation for unified memory on macOS, written from scratch, not their code.[^prior]
-- **LLM in a Flash** (Alizadeh et al., Apple, arXiv 2312.11514): running models larger than memory by reading from flash on demand, the SSD lineage this work follows. It pages weights; Deadlift pages the K/V cache.
+- **LLM in a Flash** (Alizadeh et al., Apple, arXiv 2312.11514): running models larger than memory by reading from flash on demand, the SSD lineage this work follows. It pages weights; Merc pages the K/V cache.
 - Related systems that keep sparse-attention K/V on host memory or SSD on server GPUs and PCs: SolidAttention, PulseInfer, HiSparse, AVSG, IndexServe.[^prior]
 
 The slot table and the deferred check are engineering, not a new algorithm. The claim is the measured result, with exactness checked.[^prior]
@@ -204,7 +204,7 @@ MIT for the code in this repository (see `LICENSE`), **draft, pending owner conf
 Every number above comes from `research/longctx_mac/BENCHMARK.md` (pre-registered benchmark run on commit 27c50d3, and its amendment 1, the V1 benchmark run on V1's code) or an `EXPERIMENTS.md` entry, in the research repository. GB figures in prose are those GiB values times 1.074.
 
 [^v1f]: BENCHMARK.md, "Amendment 1 results", and EXPERIMENTS.md LTX-V1-F: arm B (stock, PLE on disk) and arm V (V1, `--pool-gib auto`), medians of 3 at 32k / 128k / 400k: B 51.35 / 48.81 / 43.08 tok/s, V 47.74 [46.44, 50.30] / 45.16 [39.53, 50.40] / 49.35 [47.87, 49.84]; TTFT B 17.3 / 80.4 / 309.4 s, V 20.5 / 97.0 / 384.3 s; footprint B 23.80 / 27.25 / 35.69 GiB, V 23.37 / 23.67 / 28.43 GiB; 1M V n=1: 27.82 tok/s, TTFT 1,728.8 s, footprint 32.35 GiB; every md5 equal to the main benchmark (LTX-E6) at its length; pool 7.8 GiB at 400k, capped at 10 GiB (39% of the context) at 1M; code at 0d6c765, decode path unchanged in 2342a04.
-[^v11]: EXPERIMENTS.md LTX-V1-1: `pool_gib="auto"` sizes the pool to the whole context (`max_tokens / 4` blocks per layer), capped at `AUTO_CAP_GIB` = 10 GiB; 102,400 blocks per layer and 7.8 GiB at 400k; miss rate 3.9% to 0. The lower cap from the GPU budget is in `deadlift_mlx/generate.py`, `pool()`.
+[^v11]: EXPERIMENTS.md LTX-V1-1: `pool_gib="auto"` sizes the pool to the whole context (`max_tokens / 4` blocks per layer), capped at `AUTO_CAP_GIB` = 10 GiB; 102,400 blocks per layer and 7.8 GiB at 400k; miss rate 3.9% to 0. The lower cap from the GPU budget is in `merc_mlx/generate.py`, `pool()`.
 [^v12]: EXPERIMENTS.md LTX-V1-2: at 32k ours spends 20-22 ms of host time per 21.5-22.5 ms token against stock's 5.3 per 19.5; LEAN and the resident fast path failed their counterbalanced A/Bs and were removed.
 [^v13]: EXPERIMENTS.md LTX-V1-3: exact MTP speculative decoding, all 45 runs token-identical, best k beat both base runs on 1/3, 0/3, 1/3 tasks; killed for V1.
 [^bm32]: BENCHMARK.md, Results, "32k (32,628 tokens)": arms A, B, C decode tok/s, TTFT and max footprint medians; one md5 over all 9 runs.
