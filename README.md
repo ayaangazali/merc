@@ -83,7 +83,7 @@ At 400k, stock still needs 35.6 GB. Its decode drops from 41.9 to 9.4 tok/s (4.4
 |---|---|
 | automatic pool sizing | done: `--pool-gib auto` holds the whole context up to 10 GiB (LTX-V1-1)[^v11] |
 | closing the short-context gap | not closed: 93% of stock at 32k and 128k; ours is host-bound there, and two exact fixes failed their A/Bs (LTX-V1-2)[^v12] |
-| exact speculative decoding | not in V1: token-identical, but faster than plain decode on only 1, 0 and 1 of 3 tasks at 32k, 128k and 400k (LTX-V1-3)[^v13] |
+| exact speculative decoding | not in V1 (faster on only 1, 0 and 1 of 3 tasks, LTX-V1-3)[^v13]; now shipped as opt-in `--turbo` with a batched exact check, see Merc Turbo below |
 | 1M: token identity against stock | pending |
 | a run on a real 32 GB Mac | pending |
 
@@ -107,6 +107,35 @@ n = 1 per cell on the Mac mini and for 16 GB mode on the Studio; 24 GB mode is t
 
 ```sh
 python -m merc_mlx.generate long_document.txt --mac-gb 16 --kv-dir /path/on/ssd
+```
+
+## Merc Turbo: faster decode, same tokens
+
+`--turbo` adds exact speculative decoding: Qwen's multi-token-prediction head drafts 2 tokens, and one batched pass of the model checks them. The batched check is built to give the same bits as one-token steps (4-bit layers batched with stride-0 broadcast weights, the small float router layers one row at a time, recurrent layers and attention stepped per token), so the output is token-for-token identical to stock `mlx_lm`.[^turbo]
+
+Decode tok/s, Mac Studio M3 Ultra, 4-bit model, lease corpus, 256 tokens, median of 3 runs; plain Merc is the median of 6 runs that bracket each Turbo run.
+
+| context | task | plain | `--turbo` | change |
+|---|---|---|---|---|
+| 32k | quote a clause | 45.2 | 55.4 | +23% |
+| 32k | summarise | 43.1 | 51.6 | +20% |
+| 32k | list rent figures | 43.7 | 61.4 | +40% |
+| 128k | quote a clause | 51.6 | 54.6 | +6% |
+| 128k | summarise | 50.4 | 46.3 | -8% |
+| 128k | list rent figures | 50.6 | 57.8 | +14% |
+| 400k | quote a clause | 48.3 | 59.8 | +24% |
+| 400k | summarise | 48.2 | 42.8 | -11% |
+| 400k | list rent figures | 48.2 | 52.7 | +9% |
+
+Every Turbo run produced the same tokens as plain decoding.[^turbo]
+
+- Turbo is opt-in. It wins when the answer copies from the document (quotes, figures, extraction), where the draft head guesses right 73-95% of the time. It loses on open-ended answers at 128k and beyond, where it guesses right about 57% of the time. On the public corpus prompt ("who are the main characters"): +9% at 32k, -9% at 128k and -8% at 400k.
+- It reads the prompt 2,048 tokens at a time to keep the draft head's memory down, so time to first token is 11-27% longer (400k: 486 against 383 s). Footprint: 23.6 / 24.7 / 30.3 GiB at 32k / 128k / 400k, against 23.2 / 23.6 / 28.3 GiB without it.
+- The draft head (484 MB, Qwen's MTP weights converted to 4-bit MLX) downloads from Hugging Face on first use. Turbo needs a 32 GB or larger Mac and cannot be combined with `--mac-gb 16/24`; `merc chat` does not support it yet.
+- `merc verify document.txt --turbo` checks it on your own document.
+
+```sh
+python -m merc_mlx.generate long_document.txt --turbo --kv-dir /path/on/ssd
 ```
 
 ## Exactness
@@ -287,6 +316,7 @@ MIT for the code in this repository (see `LICENSE`). The model is not part of th
 
 ## Sources
 
+[^turbo]: EXPERIMENTS.md LTX-N4 and LTX-N5 (2026-12-10): `bexact_logits.py` max logit difference 0.0 at S = 2, 4, 7, 11, 16; `test_spec.py` PASS on Metal and CPU; `spec_check` 64/64 on the Merc cache; `spec_speed.py` k2 runs and bracketing base runs, 3 runs per length; package `merc verify --turbo` identical at 7,801 / 30,973 / 131,044 tokens and on the public 32k prompt.
 [^lite]: EXPERIMENTS.md LTX-N1, LTX-N2 and LTX-N3 (2026-12-10): Lite verify at 7,801 / 30,973 / 131,044 tokens for both modes; Mac mini M4 16 GB runs under a memory guard; Studio runs on the Gutenberg public corpus.
 [^opt]: research/longctx_mac/BENCHMARK.md, "Optimistic profile results" (amendment 2 as trimmed); EXPERIMENTS.md LTX-E7.
 [^cap25]: research/longctx_mac/BENCHMARK.md, amendment 4 results; EXPERIMENTS.md LTX-E10. Stock under the cap: LTX-E6.

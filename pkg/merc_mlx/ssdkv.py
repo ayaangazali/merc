@@ -491,7 +491,7 @@ def _verify_attention(self, kv, q, kv_len, tok, valid):
     k = mx.take(keys.reshape(-1, D), rows, axis=0)
     v = mx.take(values.reshape(-1, D), rows, axis=0)
     qs, mask = q[0].transpose(1, 0, 2)[:, :, None], valid[0][:, None, None]
-    if VERIFY == "exact":
+    if VERIFY in ("exact", "bexact"):
         out = mx.concatenate([mx.fast.scaled_dot_product_attention(qs[i : i + 1], k[i : i + 1], v[i : i + 1], scale=self.scale, mask=mask[i : i + 1]) for i in range(qs.shape[0])])
     else:
         out = mx.fast.scaled_dot_product_attention(qs, k, v, scale=self.scale, mask=mask)
@@ -590,7 +590,7 @@ def _index(self, x, cache=None):
     cache.tail = rows[:, m - keep :] if keep else None
     cache.rows = (rows, offset + S - m) if VERIFY else None
     cache.offset = offset + S
-    if VERIFY == "exact" and S > 1:
+    if VERIFY in ("exact", "bexact") and S > 1:
         sel = [_select(self, q[:, i : i + 1], cache, offset + i, 1) for i in range(S)]
         if all(x is not None for x in sel):
             return tuple(mx.concatenate(p, axis=1) for p in zip(*sel))

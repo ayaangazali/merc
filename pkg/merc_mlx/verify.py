@@ -14,7 +14,7 @@ def main():
         p.error("verify needs a prompt file")
     if a.stock_only:
         a.prefill_step = prefill_step(a)
-        a.mac_gb = 32
+        a.mac_gb, a.turbo = 32, False
         model, tok, ids = setup(a)
         print(json.dumps(run(model, tok, ids, model.make_cache(), a)[0]), flush=True)
         return

@@ -26,6 +26,8 @@ def chat(argv):
     p.add_argument("--max-context", type=int, default=1 << 20, help="total tokens the session may hold")
     p.set_defaults(max_tokens=2048)
     a = p.parse_args(argv)
+    if a.turbo:
+        p.error("--turbo works with python -m merc_mlx.generate and merc verify, not chat yet")
     doc, a.prompt_file = a.prompt_file, os.devnull
     print("[merc] loading model...", file=sys.stderr, flush=True)
     model, tok, _ = generate.setup(a, open(doc).read() if doc else "")

@@ -26,6 +26,8 @@ def add_args(p):
     p.add_argument("--no-ple-disk", dest="ple_disk", action="store_false")
     p.add_argument("--mem-limit-gb", type=float, default=36.0)
     p.add_argument("--mac-gb", type=int, choices=[16, 24, 32], help="16 or 24: memory-saving mode for 16 / 24 GB Macs (experts read from the SSD)")
+    p.add_argument("--turbo", action="store_true", help="faster decode by exact speculative decoding (32 GB+ Macs, same tokens as stock)")
+    p.add_argument("--mtp", default=None, help=argparse.SUPPRESS)
     p.add_argument("--expert-dir", default=os.path.expanduser("~/.cache/merc/experts"), help="where the one-time 17 GB expert file is built")
     return p
 
@@ -35,7 +37,7 @@ def mac_gb(a):
 
 
 def prefill_step(a):
-    return min(a.prefill_step, 4096) if mac_gb(a) == 16 else a.prefill_step
+    return min(a.prefill_step, 2048 if a.turbo else 4096 if mac_gb(a) == 16 else a.prefill_step)
 
 
 def lite(a, n_tokens):
@@ -102,7 +104,35 @@ def max_footprint_gib():
     return ru[30] / 2**30
 
 
+def turbo(model, tok, ids, cache, a, on_token=None):
+    import mlx.nn as nn
+    from huggingface_hub import hf_hub_download
+
+    from merc_mlx import mtp, spec
+
+    head = mtp.MTP(model.args.text)
+    nn.quantize(head, group_size=64, bits=4, class_predicate=lambda p, m: hasattr(m, "to_quantized") and not p.endswith("mlp.gate"))
+    head.load_weights(a.mtp or hf_hub_download("ayaangazali/merc", "mtp4.safetensors"), strict=True)
+    mx.eval(head.parameters())
+    eos = set(tok.eos_token_ids)
+    dr = mtp.Drafter(model, head, ids.tolist())
+    dr.attach(True)
+    st = {}
+    try:
+        out = spec.generate(model, ids.tolist(), cache, a.max_tokens, k=2, prefill_step=a.prefill_step, drafter=dr, stats=st, eos=eos, exact="bexact")
+    finally:
+        dr.attach(False)
+    first = time.time() - (time.perf_counter() - st["t_first"])
+    out = out[: next((i for i, t in enumerate(out) if t in eos), len(out))]
+    for t in out:
+        if on_token:
+            on_token(t)
+    return out, first, time.time()
+
+
 def run(model, tok, ids, cache, a, on_token=None):
+    if a.turbo:
+        return turbo(model, tok, ids, cache, a, on_token)
     out = []
     first = None
     for t, _ in generate_step(ids, model, max_tokens=a.max_tokens, prefill_step_size=a.prefill_step, prompt_cache=cache):
@@ -120,7 +150,10 @@ def run(model, tok, ids, cache, a, on_token=None):
 def main():
     from merc_mlx import ssdkv
 
-    a = add_args(argparse.ArgumentParser(prog="python -m merc_mlx.generate")).parse_args()
+    p = add_args(argparse.ArgumentParser(prog="python -m merc_mlx.generate"))
+    a = p.parse_args()
+    if a.turbo and lite(a, 0):
+        p.error("--turbo needs a 32 GB or larger Mac; it cannot be combined with --mac-gb 16 or 24")
     model, tok, ids = setup(a)
     cache = flash_cache(model, a, len(ids))
     det = tok.detokenizer
