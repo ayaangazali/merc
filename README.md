@@ -160,7 +160,6 @@ Paste this into Terminal on an Apple Silicon Mac with 32 GB of memory or more an
 curl -fsSL https://raw.githubusercontent.com/ayaangazali/merc/main/install.sh | bash
 ```
 
-While the repository is private, this line does not work: `raw.githubusercontent.com` and the package install need GitHub access to the repository. Until it is public, use [Install from source](#install-from-source) with a GitHub login that can read it.
 
 It checks the Mac (Apple Silicon, macOS version, memory, the Xcode Command Line Tools, free disk space), installs [uv](https://docs.astral.sh/uv/) if it is missing, builds an isolated Python environment in `~/.merc` with the pinned MLX versions, downloads `mlx-community/Qwen4-35B-A3B-4bit-text` (about 31 GB) into `~/.merc/hf`, puts a `merc` command in `~/.local/bin`, and starts a chat. It never uses `sudo` and is safe to run again; a re-run updates the package and resumes an interrupted download. Keep free SSD space for the K/V file on top of the model: about 20 KB per token of context, 21.3 GB at 1M tokens.
 
@@ -234,7 +233,7 @@ The slot table and the deferred check are engineering, not a new algorithm. The 
 
 ## License
 
-MIT for the code in this repository (see `LICENSE`), **draft, pending owner confirmation**. The model is not part of this repository: Qwen4-35B-A3B is released by Qwen under Apache 2.0, and the 4-bit conversion is mlx-community's.
+MIT for the code in this repository (see `LICENSE`). The model is not part of this repository: Qwen4-35B-A3B is released by Qwen under Apache 2.0, and the 4-bit conversion is mlx-community's.
 
 ## Sources
 
