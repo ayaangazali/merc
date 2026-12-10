@@ -28,7 +28,7 @@ def chat(argv):
     a = p.parse_args(argv)
     doc, a.prompt_file = a.prompt_file, os.devnull
     print("[merc] loading model...", file=sys.stderr, flush=True)
-    model, tok, _ = generate.setup(a)
+    model, tok, _ = generate.setup(a, open(doc).read() if doc else "")
     cache = ssdkv.make_cache(model, max_tokens=a.max_context, directory=a.kv_dir, pool_gib=generate.pool(a, ssdkv), hist_prefetch=False)
     det = tok.detokenizer
     sep = tok.encode("\n", add_special_tokens=False)
@@ -101,6 +101,17 @@ def _free_memory():
 def doctor(argv):
     argparse.ArgumentParser(prog="merc doctor").parse_args(argv)
     gib = lambda b: f"{b / 2**30:.1f} GiB"
+    if sys.platform != "darwin":
+        import mlx.core as mx
+
+        info = mx.device_info()
+        print(f"platform     {platform.platform()}")
+        print(f"python       {sys.version.split()[0]} at {sys.executable}")
+        print(f"mlx          {mx.__version__}, device {mx.default_device()}, {info.get('device_name', '')}")
+        print(f"gpu memory   {gib(info.get('total_memory', 0))} total, {gib(info.get('free_memory', 0))} free")
+        kv = tempfile.gettempdir()
+        print(f"disk         {gib(shutil.disk_usage(kv).free)} free at {kv} (K/V file: about 20 KB per token)")
+        return
     total = int(_sysctl("hw.memsize") or 0)
     print(f"macOS        {platform.mac_ver()[0]} ({platform.machine()})")
     print(f"chip         {_sysctl('machdep.cpu.brand_string')}")

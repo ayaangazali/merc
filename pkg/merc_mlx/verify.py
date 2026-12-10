@@ -13,6 +13,7 @@ def main():
     if not a.prompt_file:
         p.error("verify needs a prompt file")
     if a.stock_only:
+        a.mac_gb = 32
         model, tok, ids = setup(a)
         print(json.dumps(run(model, tok, ids, model.make_cache(), a)[0]), flush=True)
         return

@@ -1,6 +1,6 @@
 # Merc
 
-Exact long-context Qwen4 on Apple Silicon, with the K/V cache on the SSD.
+Exact long-context Qwen4 on Apple Silicon, with the K/V cache on the SSD. Now also on NVIDIA GPUs through MLX's CUDA backend (experimental).
 
 Qwen4-35B-A3B already decides, at every step, which small part of its history it needs: its sparse attention indexer keeps 512 blocks of 4 tokens per full-attention layer, whatever the context length.[^arch] Merc takes that literally. The full key/value history goes to a file on the SSD, and only the picked blocks are paged into a GPU block pool. The n-gram embedding (PLE) tables are read from disk too. On the same weights, greedy output is token-for-token identical to stock `mlx_lm` at every length compared with stock (32k, 128k, 400k).[^v1f]
 
@@ -196,6 +196,34 @@ The package ships `ssdkv.py`, `ple_disk.py` and `rd.c` copied from research comm
 
 The model is `mlx-community/Qwen4-35B-A3B-4bit-text`. The benchmark used snapshot `a273992c21ffb7ce7fdfd67c360a6497d5bb364f`.[^hw]
 
+### NVIDIA GPUs (Linux, experimental)
+
+Merc runs on NVIDIA GPUs through MLX's CUDA backend, with the same code and the same exactness check. On Linux the package pulls `mlx[cuda13]` instead of `mlx-metal`:
+
+```sh
+python3 -m venv ~/.merc-cuda
+~/.merc-cuda/bin/pip install "merc-mlx @ git+https://github.com/ayaangazali/merc.git#subdirectory=pkg"
+~/.merc-cuda/bin/merc verify document.txt --model mlx-community/Qwen4-35B-A3B-4bit-text
+```
+
+Requirements: an NVIDIA GPU with a CUDA 13 driver, Python 3.10+, `cc` with OpenMP (the missing-block reader is compiled on first use), and SSD space for the K/V file. Tested on one machine: NVIDIA GB10 (DGX Spark, aarch64, Ubuntu 24.04, driver 580.178.04), mlx 0.32.5 with mlx-cuda-13 0.32.5. x86_64 and discrete RTX cards are untested.
+
+Measured on the GB10, public corpus, decode 256 tokens, one run per row:
+
+| context | stock tok/s | Merc tok/s | stock peak | Merc peak | same tokens |
+|---|---|---|---|---|---|
+| 32k | 32.9 | 32.6 | 23.0 GB | 22.3 GB | yes |
+| 128k | 30.7 | 21.9 (1 GiB pool, see below) | 25.5 GB | 22.5 GB | yes |
+
+`merc verify` is also token-identical on two lease documents (8k: 163 of 163 tokens; 32k: 256 of 256).
+
+What is different on CUDA:
+- Prefill uses 1,024-token chunks. MLX's CUDA backend fails on larger prefill chunks of this model with `cuGraphAddKernelNode ... invalid argument`, for stock `mlx_lm` as well.
+- Two changes keep the output identical to stock: prefill follows stock's rule for when to use sparse attention (stock falls back to masked dense attention below a minimum context when the fused kernel is not available), and unused slots in the gathered K/V blocks are zeroed before attention, because CUDA attention is not blind to them as Metal's is.
+- K/V reads go through the Linux page cache (there is no `F_NOCACHE` here).
+- The 128k Merc row ran with a 1 GiB K/V pool: `--pool-gib auto` read a memory field that only Macs report. That is fixed (on CUDA it now uses the GPU's free memory); the rerun is pending.
+- The GB10 has 128 GB of unified memory, so these runs show exactness and speed, not the memory limit. The memory saving matters most on cards with 16 to 24 GB of VRAM, which we have not tested yet.
+
 ## Usage
 
 ```sh
@@ -215,7 +243,7 @@ The defaults are the V1 settings: `--pool-gib auto`, PLE tables on disk, prefill
 - **Up to 128k it decodes at 93% of stock** (32k: 47.7 against 51.4 tok/s; 128k: 45.2 against 48.8). At short contexts Merc is bound by host time per token, not by the GPU or the SSD.[^v1f][^v12]
 - **When the pool cannot hold the context, 400k is slower than stock.** With a 3 GiB pool, 29.8 against 41.9 tok/s, because 3.86% of picks miss the pool and wait on the SSD.[^bm400] Macs whose GPU budget caps the auto pool below the context size are in that regime; it has not been measured on one. At 1M the 10 GiB cap leaves misses too: 27.8 tok/s at a 34.7 GB footprint.[^v1f]
 - **Cold caches cost speed.** The n-gram tables and the K/V misses are read from disk. On the test machine the OS keeps the tables cached. With every decode read uncached, 400k decode drops from 46.9 to 33.5 tok/s with the auto pool, and from 33.3 to 28.3 tok/s with the 2.5 GiB pool a 32 GB Mac gets. A Mac with little spare RAM will sit between those numbers.[^e9]
-- **MLX on Apple Silicon only.** There is no CUDA or CPU path.
+- **MLX only.** Apple Silicon (Metal), or NVIDIA GPUs through MLX's CUDA backend (experimental, tested on one GB10). There is no CPU path.
 - **Tested on one machine:** a single Mac Studio M3 Ultra with 96 GiB. The 32 GB figures come from capping MLX memory at 24 GiB on that machine, not from a real 32 GB Mac, whose SSD and swap behaviour may differ.[^capproto][^hw]
 - **One model:** Qwen4-35B-A3B 4-bit. The method needs a model whose attention already selects blocks.
 - Speeds vary between separate runs on the shared test machine: Merc V1 ranged 39.5 to 50.4 tok/s at 128k.[^v1f][^spread]

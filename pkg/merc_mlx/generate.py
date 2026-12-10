@@ -9,6 +9,9 @@ from mlx_lm.generate import generate_step
 
 from merc_mlx import ple_disk
 
+BUDGETS = {16: (12, {32768: (64, 3.0), 131072: (56, 2.6), 409600: (48, 2.0)}),
+           24: (18, {32768: (152, 0.75), 131072: (144, 2.6), 409600: (128, 4.0)})}
+
 MODEL = "mlx-community/Qwen4-35B-A3B-4bit-text"
 REVISION = "a273992c21ffb7ce7fdfd67c360a6497d5bb364f"
 
@@ -17,28 +20,53 @@ def add_args(p):
     p.add_argument("prompt_file", nargs="?", help="prompt text file; stdin when omitted")
     p.add_argument("--model", default=MODEL)
     p.add_argument("--max-tokens", type=int, default=256)
-    p.add_argument("--prefill-step", type=int, default=8192)
+    p.add_argument("--prefill-step", type=int, default=8192 if mx.metal.is_available() else 1024)
     p.add_argument("--pool-gib", default="auto")
     p.add_argument("--kv-dir", default=None)
     p.add_argument("--no-ple-disk", dest="ple_disk", action="store_false")
     p.add_argument("--mem-limit-gb", type=float, default=36.0)
+    p.add_argument("--mac-gb", type=int, choices=[16, 24, 32], help="16 or 24: memory-saving mode for 16 / 24 GB Macs (experts read from the SSD)")
+    p.add_argument("--expert-dir", default=os.path.expanduser("~/.cache/merc/experts"), help="where the one-time 17 GB expert file is built")
     return p
 
 
-def setup(a):
-    mx.set_memory_limit(int(a.mem_limit_gb * 2**30))
+def mac_gb(a):
+    return a.mac_gb or 32
+
+
+def lite(a, n_tokens):
+    if mac_gb(a) not in BUDGETS:
+        return None
+    gib, t = BUDGETS[mac_gb(a)]
+    return gib, t[next((c for c in sorted(t) if c >= n_tokens), max(t))]
+
+
+def setup(a, size_text=""):
+    lt = lite(a, 0)
+    mx.set_memory_limit(int((lt[0] if lt else a.mem_limit_gb) * 2**30))
     mx.set_cache_limit(int(2 * 2**30))
     if os.path.isdir(a.model):
         path = a.model
     else:
         from huggingface_hub import snapshot_download
         path = snapshot_download(a.model, revision=REVISION if a.model == MODEL else None)
-    model, tok = load(path, model_config={"model_type": "qwen4_exp"}, lazy=a.ple_disk)
+    model, tok = load(path, model_config={"model_type": "qwen4_exp"}, lazy=a.ple_disk or bool(lt))
     if a.ple_disk:
         ple_disk.offload(model, path)
-        mx.eval(model.parameters())
     text = open(a.prompt_file).read() if a.prompt_file else sys.stdin.read()
     ids = tok.apply_chat_template([{"role": "user", "content": text}], add_generation_prompt=True, enable_thinking=False)
+    if lt:
+        from merc_mlx import expertkv
+
+        n = len(ids) + len(tok.encode(size_text)) + a.max_tokens
+        gib, (experts, pool_gib) = lite(a, n)
+        a.pool_gib = str(pool_gib)
+        if not os.path.exists(os.path.join(a.expert_dir, f"layer{len(model.layers) - 1:02d}.bin")):
+            print(f"[merc] building the SSD expert file in {a.expert_dir} (one time, about 17 GB)", file=sys.stderr, flush=True)
+        expertkv.offload(model, path, experts, a.expert_dir)
+        print(f"[merc] {mac_gb(a)} GB mode: {experts} of 256 experts per layer in memory, {pool_gib} GiB K/V pool, {gib} GiB budget", file=sys.stderr, flush=True)
+    if a.ple_disk or lt:
+        mx.eval(model.parameters())
     return model, tok, mx.array(ids)
 
 
@@ -46,7 +74,7 @@ def pool(a, ssdkv):
     if a.pool_gib != "auto":
         return float(a.pool_gib)
     info = (getattr(mx, "device_info", None) or mx.metal.device_info)()
-    budget = info.get("max_recommended_working_set_size", 0) / 2**30
+    budget = (info.get("max_recommended_working_set_size") or info.get("free_memory", 0)) / 2**30
     ssdkv.AUTO_CAP_GIB = max(1.0, min(10.0, budget - 21.5))
     return "auto"
 
@@ -55,6 +83,18 @@ def flash_cache(model, a, n_prompt):
     from merc_mlx import ssdkv
 
     return ssdkv.make_cache(model, max_tokens=n_prompt + a.max_tokens + 16, directory=a.kv_dir, pool_gib=pool(a, ssdkv), hist_prefetch=False)
+
+
+def max_footprint_gib():
+    import ctypes
+
+    if sys.platform != "darwin":
+        import resource
+
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20
+    ru = (ctypes.c_uint64 * 40)()
+    ctypes.CDLL(None).proc_pid_rusage(os.getpid(), 4, ru)
+    return ru[30] / 2**30
 
 
 def run(model, tok, ids, cache, a, on_token=None):
@@ -95,7 +135,7 @@ def main():
     print(det.last_segment, flush=True)
     steps = max(len(out) - 1, 0)
     rate = steps / (end - first) if first and end > first else 0.0
-    print(f"[merc] prompt {len(ids)} tok | ttft {first - t0:.1f} s | decode {rate:.2f} tok/s over {steps} steps | peak {mx.get_peak_memory() / 2**30:.2f} GiB", file=sys.stderr, flush=True)
+    print(f"[merc] prompt {len(ids)} tok | ttft {first - t0:.1f} s | decode {rate:.2f} tok/s over {steps} steps | peak {mx.get_peak_memory() / 2**30:.2f} GiB | max footprint {max_footprint_gib():.2f} GiB", file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":

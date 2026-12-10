@@ -22,18 +22,25 @@ _BITS = {2: (np.uint16, mx.uint16), 4: (np.uint32, mx.uint32)}
 F_NOCACHE = 48
 VERIFY = False
 FAST = [False]
+ZERO_MASKED = not mx.metal.is_available()
 SORT = [True]
 CREAD = [True]
 AUTO_CAP_GIB = 10
 _LIB = []
 
 
+def nocache(fd):
+    if sys.platform == "darwin":
+        fcntl.fcntl(fd, F_NOCACHE, 1)
+
+
 def _lib():
     if not _LIB:
         src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rd.c")
-        so = src[:-2] + ".dylib"
+        mac = sys.platform == "darwin"
+        so = src[:-2] + (".dylib" if mac else ".so")
         if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(src):
-            subprocess.run(["cc", "-O2", "-shared", "-o", so, src], check=True)
+            subprocess.run(["cc", "-O2", "-shared", "-o", so, src] + ([] if mac else ["-fPIC", "-fopenmp"]), check=True)
         lib = ctypes.CDLL(so)
         lib.batch_pread.argtypes = [ctypes.c_int, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
         lib.batch_pread.restype = ctypes.c_int
@@ -81,7 +88,7 @@ class DiskKV:
         self.rowb = self.bblk // self.r
         self.fd, self.path = tempfile.mkstemp(prefix="qwen4kv-", suffix=".bin", dir=self.directory)
         if self.direct:
-            fcntl.fcntl(self.fd, F_NOCACHE, 1)
+            nocache(self.fd)
         nb = -(-self.max_tokens // self.r)
         os.ftruncate(self.fd, nb * self.bblk)
         self.npt = npt
@@ -359,6 +366,14 @@ def _pwrite(fd, buf, off):
 _stock_call = L.Attention.__call__
 
 
+def _masked(a, valid):
+    keys, values = a[:, 0].transpose(1, 0, 2)[None], a[:, 1].transpose(1, 0, 2)[None]
+    if ZERO_MASKED:
+        m = valid.reshape(1, 1, -1, 1)
+        keys, values = mx.where(m, keys, 0), mx.where(m, values, 0)
+    return keys, values
+
+
 def _call(self, x, mask=None, cache=None):
     if cache is None or not isinstance(cache[0], DiskKV):
         return _stock_call(self, x, mask=mask, cache=cache)
@@ -402,7 +417,10 @@ def _call(self, x, mask=None, cache=None):
                 c[: len(kv.hot)] += 0.5 * kv.hot
             kv.hot = c
             st["prefill_chunks"] += 1
-            out = self._sparse_attention(q, keys, values, tok, valid)
+            if kv_len >= self._min_context(q, keys, values):
+                out = self._sparse_attention(q, keys, values, tok, valid)
+            else:
+                out = scaled_dot_product_attention(q, keys, values, cache=None, scale=self.scale, mask=L._key_mask(tok, valid, kv_len))
     elif selection is None:
         keys, values = a[0][None], a[1][None]
         out = scaled_dot_product_attention(q, keys, values, cache=None, scale=self.scale, mask=mask)
@@ -424,7 +442,7 @@ def _call(self, x, mask=None, cache=None):
                 a = kv.pool[mx.maximum(kv.slot_tab[blk], 0)]
                 a = mx.where(((blk == b)[:, None] & (mx.arange(kv.r) == j))[..., None, None, None], row, a).view(kv.dtype)
                 a = a.reshape((-1,) + a.shape[2:])
-                keys, values = a[:, 0].transpose(1, 0, 2)[None], a[:, 1].transpose(1, 0, 2)[None]
+                keys, values = _masked(a, valid)
                 out = mx.fast.scaled_dot_product_attention(q, keys, values, scale=self.scale, mask=valid[:, None])
                 kv.row_pending = (offset, row)
                 kv.offset += 1
@@ -439,7 +457,7 @@ def _call(self, x, mask=None, cache=None):
         kv._alloc_pool()
         a = kv.pool[mx.maximum(kv.slot_tab[blk], 0)].view(kv.dtype)
         a = a.reshape((-1,) + a.shape[2:])
-        keys, values = a[:, 0].transpose(1, 0, 2)[None], a[:, 1].transpose(1, 0, 2)[None]
+        keys, values = _masked(a, valid)
         out = mx.fast.scaled_dot_product_attention(q, keys, values, scale=self.scale, mask=valid[:, None])
         kv.check = (offset, blk, row, marg)
         kv.offset += 1
