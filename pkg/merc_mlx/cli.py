@@ -137,8 +137,8 @@ def doctor(argv):
             print(f"             sudo sysctl iogpu.wired_limit_mb={mb}")
     except ImportError as e:
         print(f"mlx          not importable: {e}")
-    cc = shutil.which("cc") and subprocess.run(["xcode-select", "-p"], capture_output=True).returncode == 0
-    print(f"C compiler   {'ok' if cc else 'missing: run xcode-select --install'}")
+    cc = subprocess.run(["cc", "--version"], capture_output=True).returncode if shutil.which("cc") else 1
+    print(f"C compiler   {'ok' if cc == 0 else 'blocked: accept the Xcode license with sudo xcodebuild -license' if cc == 69 else 'missing: run xcode-select --install'}")
     try:
         from huggingface_hub import snapshot_download
 

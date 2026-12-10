@@ -89,20 +89,19 @@ At 400k, stock still needs 35.6 GB. Its decode drops from 41.9 to 9.4 tok/s (4.4
 
 ## Merc Lite: 16 and 24 GB Macs
 
-`--mac-gb 16` or `--mac-gb 24` runs the same 35B model on a Mac with 16 or 24 GB of memory. Only some of the mixture-of-experts weights stay in memory (48 of 256 experts per layer in 16 GB mode); the rest are read from a 17 GB expert file on the SSD, built once on the first run. The K/V cache stays on the SSD as in V1. Greedy output is token-for-token identical to stock `mlx_lm` run with the same prefill step.[^lite]
+`--mac-gb 16` or `--mac-gb 24` runs the same 35B model on a Mac with 16 or 24 GB of memory. Only some of the mixture-of-experts weights stay in memory (64 of 256 experts per layer in 16 GB mode); the rest are read from a 17 GB expert file on the SSD, built once on the first run. The K/V cache stays on the SSD as in V1. Greedy output is token-for-token identical to stock `mlx_lm` run with the same prefill step.[^lite]
 
 | Mac | mode | 32k tok/s | 128k tok/s | 400k tok/s | max footprint | time to first token (32k / 128k / 400k) |
 |---|---|---|---|---|---|---|
-| Mac mini M4, 16 GB (real) | `--mac-gb 16` | 7.57 | 6.37 | 6.70 | 7.8 / 8.1 / 9.2 GiB | 175 / 756 / 2,917 s |
-| Mac Studio M3 Ultra | `--mac-gb 16` | 12.87 | 12.04 | 12.02 | 8.3 / 8.8 / 9.5 GiB | 40 / 175 / 718 s |
+| Mac mini M4, 16 GB (real) | `--mac-gb 16` | 9.33 | 7.43 | 7.73 | 8.8 / 9.2 / 10.2 GiB | 178 / 773 / 3,109 s |
 | Mac Studio M3 Ultra | `--mac-gb 24` | 27.4 | 24.7 | 18.6 | 17.1-17.5 GiB | |
 
-n = 1 per cell on the Mac mini and for 16 GB mode on the Studio; 24 GB mode is the median of 3. On the Mac mini, swap never grew during the runs.[^lite]
+n = 1 per cell on the Mac mini; 24 GB mode is the median of 3. The Mac mini runs had no browser or other apps open (Terminal and background services only), and swap never grew.[^lite]
 
-- 16 GB mode uses a 10 GiB MLX budget and a prefill step of at most 4096; 24 GB mode an 18 GiB budget. `merc verify --mac-gb 16` compares against stock at the same prefill step, because a different chunking changes stock's own rounding.
-- Exactness: identical to stock over 256 tokens at 8k, 32k and 128k in both modes.[^lite]
-- 16 GB mode is tested up to 400k. At 1M it decodes at 10.8 tok/s on the Studio but its footprint reached 12.3 GiB, over the 16 GB budget.
-- Reading the prompt is slow on the Mac mini: 13 minutes at 128k and 49 minutes at 400k.
+- 16 GB mode uses a 12 GiB MLX budget and a prefill step of at most 4096 (an earlier 48-expert setting ran at 7.57 / 6.37 / 6.70 tok/s under 9.2 GiB; 80 experts swapped at 400k); 24 GB mode an 18 GiB budget. `merc verify --mac-gb 16` compares against stock at the same prefill step, because a different chunking changes stock's own rounding.
+- Exactness: identical to stock over 256 tokens at 8k, 32k and 128k in both modes. The current 64-expert setting gives the same text as the verified 48-expert setting at 32k, 128k and 400k on the Mac mini (the number of experts kept in memory changes what is read from the SSD, not the arithmetic).[^lite]
+- 16 GB mode is tested up to 400k; 1M went over budget with the earlier, smaller setting, so it is not claimed.
+- Reading the prompt is slow on the Mac mini: 13 minutes at 128k and 52 minutes at 400k.
 - 24 GB mode has not been run on a real 24 GB Mac; its numbers come from the Studio under an 18 GiB cap.
 
 ```sh
@@ -317,7 +316,7 @@ MIT for the code in this repository (see `LICENSE`). The model is not part of th
 ## Sources
 
 [^turbo]: EXPERIMENTS.md LTX-N4 and LTX-N5 (2026-12-10): `bexact_logits.py` max logit difference 0.0 at S = 2, 4, 7, 11, 16; `test_spec.py` PASS on Metal and CPU; `spec_check` 64/64 on the Merc cache; `spec_speed.py` k2 runs and bracketing base runs, 3 runs per length; package `merc verify --turbo` identical at 7,801 / 30,973 / 131,044 tokens and on the public 32k prompt.
-[^lite]: EXPERIMENTS.md LTX-N1, LTX-N2 and LTX-N3 (2026-12-10): Lite verify at 7,801 / 30,973 / 131,044 tokens for both modes; Mac mini M4 16 GB runs under a memory guard; Studio runs on the Gutenberg public corpus.
+[^lite]: EXPERIMENTS.md LTX-N1, LTX-N2, LTX-N3 and LTX-N7 (2026-12-10): Lite verify at 7,801 / 30,973 / 131,044 tokens for both modes; Mac mini M4 16 GB runs under a memory guard; Studio runs on the Gutenberg public corpus.
 [^opt]: research/longctx_mac/BENCHMARK.md, "Optimistic profile results" (amendment 2 as trimmed); EXPERIMENTS.md LTX-E7.
 [^cap25]: research/longctx_mac/BENCHMARK.md, amendment 4 results; EXPERIMENTS.md LTX-E10. Stock under the cap: LTX-E6.
 

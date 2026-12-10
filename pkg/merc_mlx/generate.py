@@ -9,7 +9,7 @@ from mlx_lm.generate import generate_step
 
 from merc_mlx import ple_disk
 
-BUDGETS = {16: (10, {409600: (48, 2.0)}),
+BUDGETS = {16: (12, {409600: (64, 2.0)}),
            24: (18, {32768: (152, 0.75), 131072: (144, 2.6), 409600: (128, 4.0)})}
 
 MODEL = "mlx-community/Qwen4-35B-A3B-4bit-text"

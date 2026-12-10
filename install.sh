@@ -54,18 +54,23 @@ main() {
     [ "$major" -ge 14 ] || die "merc needs macOS 14 (Sonoma) or later; this Mac runs macOS $macos. Update macOS in System Settings > General > Software Update."
     info "Apple Silicon, macOS $macos"
 
-    local mem_gb=$(( $(/usr/sbin/sysctl -n hw.memsize) / 1073741824 ))
+    local mem_gb=$(( $(/usr/sbin/sysctl -n hw.memsize) / 1073741824 )) lite=""
     info "${mem_gb} GB unified memory"
-    if [ "$mem_gb" -lt 32 ]; then
-        [ "$no_model" = 1 ] || die "merc needs a Mac with 32 GB of memory or more (it peaks near 24 GiB); this Mac has ${mem_gb} GB. Use --no-model to install the software only."
-        info "warning: under 32 GB, the model will not run well on this Mac"
+    if [ "$mem_gb" -lt 16 ]; then
+        [ "$no_model" = 1 ] || die "merc needs a Mac with 16 GB of memory or more; this Mac has ${mem_gb} GB. Use --no-model to install the software only."
+    elif [ "$mem_gb" -lt 24 ]; then
+        lite="--mac-gb 16"
+    elif [ "$mem_gb" -lt 32 ]; then
+        lite="--mac-gb 24"
     fi
+    [ -z "$lite" ] || info "Merc Lite: chats run with $lite (part of the model is read from a 17 GB file on the SSD)"
 
     step "Checking the Xcode Command Line Tools"
     if ! xcode-select -p >/dev/null 2>&1; then
         xcode-select --install >/dev/null 2>&1 || true
         die "the Xcode Command Line Tools are missing (needed for git and the C block reader). A system dialog should have opened; if not, run: xcode-select --install. Re-run this installer when it finishes."
     fi
+    [ "$(git --version >/dev/null 2>&1; echo $?)" != 69 ] || die "the Xcode license has not been accepted, so git and the C compiler refuse to run. Run: sudo xcodebuild -license accept   then run this installer again."
     info "found at $(xcode-select -p)"
 
     step "Checking free disk space"
@@ -73,7 +78,7 @@ main() {
     local free_gb need_gb=3
     free_gb=$(( $(df -k "$home" | awk 'NR==2 {print $4}') / 1048576 ))
     if [ "$no_model" = 0 ] && [ ! -d "$hf/hub/models--${MODEL_ID//\//--}" ]; then
-        need_gb=35
+        need_gb=$(( ${lite:+17} + 35 ))
     fi
     info "${free_gb} GB free on the disk holding $home"
     info "the 4-bit model is about 31 GB; the K/V cache file needs about 20 KB per token of context"
@@ -130,7 +135,7 @@ LAUNCHER
     if [ "$no_model" = 1 ]; then
         step "Done (software only, --no-model)"
         info "check the setup:  merc doctor"
-        info "start chatting:   merc chat    (downloads the ~31 GB model on first run)"
+        info "start chatting:   merc chat $lite    (downloads the ~31 GB model on first run)"
         return
     fi
 
@@ -138,13 +143,13 @@ LAUNCHER
     HF_HOME="$hf" "$venv/bin/python" -c 'from huggingface_hub import snapshot_download; from merc_mlx.generate import MODEL, REVISION; print("    " + snapshot_download(MODEL, revision=REVISION))'
 
     step "Installed"
-    info "chat:     merc chat [document.txt]"
+    info "chat:     merc chat $lite [document.txt]"
     info "check:    merc doctor | merc bench | merc verify document.txt"
     info "remove:   rm -rf $home $bin/merc"
 
     if [ -t 1 ] && { : </dev/tty; } 2>/dev/null; then
         step "Starting a chat (Ctrl-D to quit)"
-        exec "$bin/merc" chat </dev/tty
+        exec "$bin/merc" chat $lite </dev/tty
     fi
 }
 
