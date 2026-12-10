@@ -8,6 +8,15 @@ At 400k tokens, Merc V1 decodes at 49.4 tok/s in a 30.5 GB process. Stock with i
 
 This is Version 1, the exact mode. There is no lossy option in it: no approximate attention, no compressed K/V, no low-bit experts.[^rules]
 
+## Links
+
+- **Launch video (81 s):** plays at the top of the [Hugging Face page](https://huggingface.co/ayaangazali/merc)
+- **Hugging Face:** [huggingface.co/ayaangazali/merc](https://huggingface.co/ayaangazali/merc)
+- **Technical report:** [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md): every number, the exactness checks, pool hit rates, SSD reads per token, cold cache, save and resume, the 8-bit track
+- **Reproduce the benchmark:** [REPRODUCE.md](REPRODUCE.md)
+- **Own Weights:** [ownweights.com](https://ownweights.com)
+- **Author:** Ayaan Gazali, [X](https://x.com/ayaangazali) and [LinkedIn](https://www.linkedin.com/in/ayaangazali)
+
 ## Headline numbers
 
 Mac Studio M3 Ultra (96 GiB), mlx-community/Qwen4-35B-A3B-4bit-text, greedy decoding of up to 256 tokens. Each cell is the median of 3 runs, one process per run, unless marked. Footprint is the lifetime maximum physical footprint of the process. Prose gives decimal GB (1 GiB = 1.074 GB); tables give GiB as measured. "32 GB Mac" is Apple's product name.
