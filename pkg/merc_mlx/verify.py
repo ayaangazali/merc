@@ -3,7 +3,7 @@ import json
 import subprocess
 import sys
 
-from merc_mlx.generate import add_args, flash_cache, run, setup
+from merc_mlx.generate import add_args, flash_cache, prefill_step, run, setup
 
 
 def main():
@@ -13,6 +13,7 @@ def main():
     if not a.prompt_file:
         p.error("verify needs a prompt file")
     if a.stock_only:
+        a.prefill_step = prefill_step(a)
         a.mac_gb = 32
         model, tok, ids = setup(a)
         print(json.dumps(run(model, tok, ids, model.make_cache(), a)[0]), flush=True)

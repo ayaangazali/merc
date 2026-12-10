@@ -9,7 +9,7 @@ from mlx_lm.generate import generate_step
 
 from merc_mlx import ple_disk
 
-BUDGETS = {16: (12, {32768: (64, 3.0), 131072: (56, 2.6), 409600: (48, 2.0)}),
+BUDGETS = {16: (10, {409600: (48, 2.0)}),
            24: (18, {32768: (152, 0.75), 131072: (144, 2.6), 409600: (128, 4.0)})}
 
 MODEL = "mlx-community/Qwen4-35B-A3B-4bit-text"
@@ -34,6 +34,10 @@ def mac_gb(a):
     return a.mac_gb or 32
 
 
+def prefill_step(a):
+    return min(a.prefill_step, 4096) if mac_gb(a) == 16 else a.prefill_step
+
+
 def lite(a, n_tokens):
     if mac_gb(a) not in BUDGETS:
         return None
@@ -44,7 +48,8 @@ def lite(a, n_tokens):
 def setup(a, size_text=""):
     lt = lite(a, 0)
     mx.set_memory_limit(int((lt[0] if lt else a.mem_limit_gb) * 2**30))
-    mx.set_cache_limit(int(2 * 2**30))
+    mx.set_cache_limit(int((0.5 if mac_gb(a) == 16 else 2) * 2**30))
+    a.prefill_step = prefill_step(a)
     if os.path.isdir(a.model):
         path = a.model
     else:
@@ -58,7 +63,7 @@ def setup(a, size_text=""):
     if lt:
         from merc_mlx import expertkv
 
-        n = len(ids) + len(tok.encode(size_text)) + a.max_tokens
+        n = len(ids) + len(tok.encode(size_text))
         gib, (experts, pool_gib) = lite(a, n)
         a.pool_gib = str(pool_gib)
         if not os.path.exists(os.path.join(a.expert_dir, f"layer{len(model.layers) - 1:02d}.bin")):

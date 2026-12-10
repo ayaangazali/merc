@@ -87,6 +87,28 @@ At 400k, stock still needs 35.6 GB. Its decode drops from 41.9 to 9.4 tok/s (4.4
 | 1M: token identity against stock | pending |
 | a run on a real 32 GB Mac | pending |
 
+## Merc Lite: 16 and 24 GB Macs
+
+`--mac-gb 16` or `--mac-gb 24` runs the same 35B model on a Mac with 16 or 24 GB of memory. Only some of the mixture-of-experts weights stay in memory (48 of 256 experts per layer in 16 GB mode); the rest are read from a 17 GB expert file on the SSD, built once on the first run. The K/V cache stays on the SSD as in V1. Greedy output is token-for-token identical to stock `mlx_lm` run with the same prefill step.[^lite]
+
+| Mac | mode | 32k tok/s | 128k tok/s | 400k tok/s | max footprint | time to first token (32k / 128k / 400k) |
+|---|---|---|---|---|---|---|
+| Mac mini M4, 16 GB (real) | `--mac-gb 16` | 7.57 | 6.37 | 6.70 | 7.8 / 8.1 / 9.2 GiB | 175 / 756 / 2,917 s |
+| Mac Studio M3 Ultra | `--mac-gb 16` | 12.87 | 12.04 | 12.02 | 8.3 / 8.8 / 9.5 GiB | 40 / 175 / 718 s |
+| Mac Studio M3 Ultra | `--mac-gb 24` | 27.4 | 24.7 | 18.6 | 17.1-17.5 GiB | |
+
+n = 1 per cell on the Mac mini and for 16 GB mode on the Studio; 24 GB mode is the median of 3. On the Mac mini, swap never grew during the runs.[^lite]
+
+- 16 GB mode uses a 10 GiB MLX budget and a prefill step of at most 4096; 24 GB mode an 18 GiB budget. `merc verify --mac-gb 16` compares against stock at the same prefill step, because a different chunking changes stock's own rounding.
+- Exactness: identical to stock over 256 tokens at 8k, 32k and 128k in both modes.[^lite]
+- 16 GB mode is tested up to 400k. At 1M it decodes at 10.8 tok/s on the Studio but its footprint reached 12.3 GiB, over the 16 GB budget.
+- Reading the prompt is slow on the Mac mini: 13 minutes at 128k and 49 minutes at 400k.
+- 24 GB mode has not been run on a real 24 GB Mac; its numbers come from the Studio under an 18 GiB cap.
+
+```sh
+python -m merc_mlx.generate long_document.txt --mac-gb 16 --kv-dir /path/on/ssd
+```
+
 ## Exactness
 
 The claim: with greedy decoding, Merc produces the same token ids as stock `mlx_lm` on the same weights, at every length compared with stock (32k, 128k, 400k).
@@ -265,6 +287,7 @@ MIT for the code in this repository (see `LICENSE`). The model is not part of th
 
 ## Sources
 
+[^lite]: EXPERIMENTS.md LTX-N1, LTX-N2 and LTX-N3 (2026-12-10): Lite verify at 7,801 / 30,973 / 131,044 tokens for both modes; Mac mini M4 16 GB runs under a memory guard; Studio runs on the Gutenberg public corpus.
 [^opt]: research/longctx_mac/BENCHMARK.md, "Optimistic profile results" (amendment 2 as trimmed); EXPERIMENTS.md LTX-E7.
 [^cap25]: research/longctx_mac/BENCHMARK.md, amendment 4 results; EXPERIMENTS.md LTX-E10. Stock under the cap: LTX-E6.
 
