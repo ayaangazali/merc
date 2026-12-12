@@ -22,6 +22,7 @@ _BITS = {2: (np.uint16, mx.uint16), 4: (np.uint32, mx.uint32)}
 F_NOCACHE = 48
 VERIFY = False
 FAST = [False]
+BATN = [False]
 ZERO_MASKED = not mx.metal.is_available()
 SORT = [True]
 CREAD = [True]
@@ -491,7 +492,7 @@ def _verify_attention(self, kv, q, kv_len, tok, valid):
     k = mx.take(keys.reshape(-1, D), rows, axis=0)
     v = mx.take(values.reshape(-1, D), rows, axis=0)
     qs, mask = q[0].transpose(1, 0, 2)[:, :, None], valid[0][:, None, None]
-    if VERIFY in ("exact", "bexact"):
+    if VERIFY in ("exact", "bexact") and not BATN[0]:
         out = mx.concatenate([mx.fast.scaled_dot_product_attention(qs[i : i + 1], k[i : i + 1], v[i : i + 1], scale=self.scale, mask=mask[i : i + 1]) for i in range(qs.shape[0])])
     else:
         out = mx.fast.scaled_dot_product_attention(qs, k, v, scale=self.scale, mask=mask)

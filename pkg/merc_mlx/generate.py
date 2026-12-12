@@ -89,6 +89,10 @@ def pool(a, ssdkv):
 def flash_cache(model, a, n_prompt):
     from merc_mlx import ssdkv
 
+    if not lite(a, 0):
+        from merc_mlx import fused
+
+        fused.install(turbo=a.turbo)
     return ssdkv.make_cache(model, max_tokens=n_prompt + a.max_tokens + 16, directory=a.kv_dir, pool_gib=pool(a, ssdkv), hist_prefetch=False)
 
 

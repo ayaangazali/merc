@@ -128,6 +128,20 @@ Decode tok/s, Mac Studio M3 Ultra, 4-bit model, lease corpus, 256 tokens, median
 
 Every Turbo run produced the same tokens as plain decoding.[^turbo]
 
+### Fused exact decode (on by default)
+
+Both plain Merc and `--turbo` now run selected layers through MLX's `mx.compile` fusion (GatedResidual, the recurrent delta update, the MoE block, norms and the exact verify), each fused kernel checked bit-identical to the unfused one before it was kept.[^fused] Nothing else changes: same cache, same tokens, `merc verify` identical with and without `--turbo`.
+
+Package A/B on the same machine, one process per run, 256 decode tokens, public prompts:
+
+| context | plain A → B | `--turbo` A → B |
+|---|---|---|
+| 32k | 50.9 → 52.5 tok/s | 51.0 → 57.8 tok/s |
+| 128k | 50.3 → 52.1 tok/s | 44.4 → 49.4 tok/s |
+| 400k | 48.6 → 50.0 tok/s | 40.9 → 45.5 tok/s |
+
+The fastest exact decode measured with it is **78.8 tok/s** (Turbo, extraction-style prompt, 32k context), against stock `mlx_lm`'s 52.2.[^fused]
+
 - Turbo is opt-in. It wins when the answer copies from the document (quotes, figures, extraction), where the draft head guesses right 73-95% of the time. It loses on open-ended answers at 128k and beyond, where it guesses right about 57% of the time. On the public corpus prompt ("who are the main characters"): +9% at 32k, -9% at 128k and -8% at 400k.
 - It reads the prompt 2,048 tokens at a time to keep the draft head's memory down, so time to first token is 11-27% longer (400k: 486 against 383 s). Footprint: 23.6 / 24.7 / 30.3 GiB at 32k / 128k / 400k, against 23.2 / 23.6 / 28.3 GiB without it.
 - The draft head (484 MB, Qwen's MTP weights converted to 4-bit MLX) downloads from Hugging Face on first use. Turbo needs a 32 GB or larger Mac and cannot be combined with `--mac-gb 16/24`; `merc chat` does not support it yet.
@@ -242,7 +256,7 @@ cd merc
 pip install -e ./pkg
 ```
 
-The package ships `ssdkv.py`, `ple_disk.py` and `rd.c` copied from research commit 2342a04, the V1 final code the V1 benchmark ran (its decode path is unchanged from the benchmarked code); `merc_mlx._source.SOURCE_COMMIT` records it.[^v1f]
+The package ships `ssdkv.py`, `ple_disk.py` and `rd.c` copied from research commit 2342a04, the V1 final code the V1 benchmark ran (its decode path is unchanged from the benchmarked code), plus `fused.py`, the fused exact decode path below; `merc_mlx._source.SOURCE_COMMIT` records the research commit.[^v1f]
 
 The model is `mlx-community/Qwen4-35B-A3B-4bit-text`. The benchmark used snapshot `a273992c21ffb7ce7fdfd67c360a6497d5bb364f`.[^hw]
 
@@ -354,4 +368,5 @@ Every number above comes from `research/longctx_mac/BENCHMARK.md` (pre-registere
 Want models like this, built for you and running on your own hardware? → [ownweights.com](https://ownweights.com)
 
 [^e9]: EXPERIMENTS.md LTX-E9 (launch gates: SSD table, cold-cache check, resume vs `save_prompt_cache`), commit dabc4ed.
+[^fused]: EXPERIMENTS.md LTX-N9e (2026-12-11): package gate — package B = A + `merc_mlx/fused.py` + its install line; `merc verify` identical on 32k and 128k documents, plain and `--turbo` (4/4, 256 tokens each); plain decode +2.8-3.6% and `--turbo` +11.3-13.4% at all three lengths; every fused component first kept only when its 128 tokens matched the unfused md5 (LTX-N9b). Fastest exact decode 78.8 tok/s: PLAN.md LTX-N9 result, speed/FLOOR.md.
 [^e11]: EXPERIMENTS.md LTX-E11 (BENCHMARK.md amendment 5), commit 10bde71; rows in bm/bmp_main_rows.jsonl and bm/bmp_cap_rows.jsonl.
