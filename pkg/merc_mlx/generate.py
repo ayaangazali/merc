@@ -134,9 +134,37 @@ def turbo(model, tok, ids, cache, a, on_token=None):
     return out, first, time.time()
 
 
+def _prefill_lm(model, ids, cache, step, hold_cap=1 << 30):
+    from mlx_lm.layers.attention import create_attention_mask
+    from mlx_lm.layers.recurrent import create_ssm_mask
+
+    m = model.model
+    n = ids.shape[1]
+    parts = [ids[:, s : s + step] for s in range(0, n, step)]
+    if len(parts) < 2 or n * m.embed_tokens.weight.shape[-1] * m.hc * 2 > hold_cap:
+        return False
+    embs = [m.embed_tokens(p) for p in parts]
+    ac = cache[m.first_attention]
+    mask = create_attention_mask(embs[0], cache=ac[0] if ac is not None else None)
+    conv_mask = create_ssm_mask(embs[0], cache=cache[m.first_linear])
+    if not isinstance(mask, str) or conv_mask is not None:
+        return False
+    hs = [mx.tile(e, (1, 1, m.hc)) for e in embs]
+    del embs
+    for layer, c in zip(m.layers, cache):
+        for j, p in enumerate(parts):
+            hs[j] = layer(hs[j], mask=mask, conv_mask=conv_mask, cache=c, ids=p)
+            mx.eval(hs[j])
+        mx.clear_cache()
+    return True
+
+
 def run(model, tok, ids, cache, a, on_token=None):
     if a.turbo:
         return turbo(model, tok, ids, cache, a, on_token)
+    if lite(a, 0) and not os.environ.get("MERC_CHUNK_MAJOR") and ids.size > a.prefill_step + 1:
+        if _prefill_lm(model, ids[None, :-1], cache, a.prefill_step):
+            ids = ids[-1:]
     out = []
     first = None
     for t, _ in generate_step(ids, model, max_tokens=a.max_tokens, prefill_step_size=a.prefill_step, prompt_cache=cache):

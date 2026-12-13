@@ -35,13 +35,21 @@ def nocache(fd):
         fcntl.fcntl(fd, F_NOCACHE, 1)
 
 
+CLT = "/Library/Developer/CommandLineTools"
+
+
 def _lib():
     if not _LIB:
         src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rd.c")
         mac = sys.platform == "darwin"
         so = src[:-2] + (".dylib" if mac else ".so")
         if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(src):
-            subprocess.run(["cc", "-O2", "-shared", "-o", so, src] + ([] if mac else ["-fPIC", "-fopenmp"]), check=True)
+            cmd = ["cc", "-O2", "-shared", "-o", so, src] + ([] if mac else ["-fPIC", "-fopenmp"])
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            if r.returncode and mac and os.path.isdir(CLT):
+                r = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "DEVELOPER_DIR": CLT})
+            if r.returncode:
+                raise RuntimeError(f"merc could not build {os.path.basename(so)} with cc: {(r.stderr or '').strip()[:400]}")
         lib = ctypes.CDLL(so)
         lib.batch_pread.argtypes = [ctypes.c_int, ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
         lib.batch_pread.restype = ctypes.c_int
@@ -657,8 +665,7 @@ def make_cache(model, max_tokens=1 << 20, directory=None, slim=True, pool_blocks
         blk = a.indexer.compress_ratio * 2 * a.n_kv_heads * a.head_dim * 2
         cap = AUTO_CAP_GIB if pool_gib == "auto" else pool_gib
         pool_blocks = max(4096, int(cap * 2**30 / len(full) / blk))
-        if pool_gib == "auto":
-            pool_blocks = min(pool_blocks, max(4096, -(-max_tokens // a.indexer.compress_ratio)))
+        pool_blocks = min(pool_blocks, max(4096, -(-max_tokens // a.indexer.compress_ratio)))
     for j, i in enumerate(full):
         n = max(4096, int(pool_blocks * len(full) * pool_weights[j] / sum(pool_weights))) if pool_weights else pool_blocks
         caches[i] = CacheList(DiskKV(max_tokens, directory, n, model.layers[i].self_attn.indexer.compress_ratio, direct),
