@@ -123,6 +123,7 @@ def install(turbo=False):
     if turbo:
         ON.update(("gr", "moe", "inject", "rmsg", "nqk"))
         VERIFY[0] = True
+        ssdkv.BATN[0] = True
         L.GatedDeltaNet.__call__ = gdn_batched
     else:
         ON.update(("gr", "moe", "inject"))

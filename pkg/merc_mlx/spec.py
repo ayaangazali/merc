@@ -174,10 +174,20 @@ def generate(model, prompt, cache, max_tokens, k=4, prefill_step=2048, drafter=N
         while len(out) < max_tokens and y not in eos:
             if look is not None:
                 look.extend([y])
-            d = (look(k) if look is not None else drafter(out, k))[: max_tokens - len(out) - 1]
+            m = max_tokens - len(out) - 1
+            if look is not None or m < k or not hasattr(drafter, "draft_lazy"):
+                d, dl = (look(k) if look is not None else drafter(out, k))[:m], None
+            else:
+                dl, d = drafter.draft_lazy(out, k), [0] * k
             ssdkv.VERIFY = bool(d) and (exact if isinstance(exact, str) else "exact" if exact else "batch")
             try:
-                g = _greedy(model(mx.array([[y] + d]), cache=cache)[0]).tolist()
+                inp = mx.array([[y] + d]) if dl is None else mx.concatenate([mx.array([y]), dl])[None]
+                gg = _greedy(model(inp, cache=cache)[0])
+                if dl is None:
+                    g = gg.tolist()
+                else:
+                    mx.eval(dl, gg)
+                    d, g = dl.tolist(), gg.tolist()
             finally:
                 ssdkv.VERIFY = False
             n = 0

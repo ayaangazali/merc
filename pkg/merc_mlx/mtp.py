@@ -70,6 +70,17 @@ class Drafter:
         self.pend = h[:, len(nxt) :]
         self.seen += h.shape[1]
 
+    def draft_lazy(self, out, k):
+        new = out[self.prev or 0 :]
+        self.prev = len(out)
+        x = self._feed(self.pend[:, : len(new)], new)[:, -1:]
+        d = [mx.argmax(self._logits(x)[0, -1])]
+        for _ in range(k - 1):
+            x = self.head(x, self.model.model.embed_tokens(d[-1].reshape(1, 1)), self.cache)
+            d.append(mx.argmax(self._logits(x)[0, -1]))
+        self.cache.trim(k - 1)
+        return mx.stack(d).astype(mx.int32)
+
     def __call__(self, out, k):
         new = out[self.prev or 0 :]
         self.prev = len(out)
